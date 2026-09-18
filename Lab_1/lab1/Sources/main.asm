@@ -1,16 +1,16 @@
 ;*****************************************************************
-;* This stationery serves as the framework for a                 *
-;* user application (single file, absolute assembly application) *
-;* For a more comprehensive program that                         *
-;* demonstrates the more advanced functionality of this          *
-;* processor, please see the demonstration applications          *
-;* located in the examples subdirectory of the                   *
-;* Freescale CodeWarrior for the HC12 Program directory          *
+;* COE538 - Lab 1                                                *
+;*                                                               *
+;* This program multplies two unsigned 8 bit numbers and leaves  *
+;* the result in the 'PRODUCT' location                          *
+;*                                                               *
+;*                                                               *
+;* Author: Julian Reyes                                          *
 ;*****************************************************************
 
 ; export symbols
             XDEF Entry, _Startup            ; export 'Entry' symbol
-            ABSENTRY Entry        ; for absolute assembly: mark this as application entry point
+            ABSENTRY Entry                  ; for absolute assembly: mark this as application entry point
 
 
 
