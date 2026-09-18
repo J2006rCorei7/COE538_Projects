@@ -8548,47 +8548,34 @@ mNVFSEC_KEYEN:      equ    %10000000
 		
 
 
-ROMStart    EQU  $4000  ; absolute address to place my code/constant data
+********************************************************************
+* Code section                                                     *
+*                                                                  *
+********************************************************************
+              ORG $3000
+FIRSTNUM      FCB $0A       ; First Number
+SECNUM        FCB $FF      ; Second Number
+SUM           RMB 1        ; Result of addition
 
-; variable/data section
-
-            ORG RAMStart
- ; Insert here your data definition.
-Counter     DS.W 1
-FiboRes     DS.W 1
-
-
-; code section
-            ORG   ROMStart
-
-
+********************************************************************
+* The actual program starts here                                   *
+*                                                                  *
+********************************************************************
+              ORG $4000
 Entry:
 _Startup:
-            LDS   #RAMEnd+1       ; initialize the stack pointer
+              LDAA FIRSTNUM ; Get the first number into ACCA
+              ADDA SECNUM   ; Add to it the second number
+              STAA SUM      ; and store the sum
+              SWI           ; break to the monitor
 
-            CLI                     ; enable interrupts
-mainLoop:
-            LDX   #1              ; X contains counter
-couterLoop:
-            STX   Counter         ; update global.
-            BSR   CalcFibo
-            STD   FiboRes         ; store result
-            LDX   Counter
-            INX
-            CPX   #24             ; larger values cause overflow.
-            BNE   couterLoop
-            BRA   mainLoop        ; restart.
 
-CalcFibo:  ; Function to calculate fibonacci numbers. Argument is in X.
-            LDY   #$00            ; second last
-            LDD   #$01            ; last
-            DBEQ  X,FiboDone      ; loop once more (if X was 1, were done already)
-FiboLoop:
-            LEAY  D,Y             ; overwrite second last with new value
-            EXG   D,Y             ; exchange them -> order is correct again
-            DBNE  X,FiboLoop
-FiboDone:
-            RTS                   ; result in D
+
+
+           
+           
+           
+           
 
 ;**************************************************************
 ;*                 Interrupt Vectors                          *
