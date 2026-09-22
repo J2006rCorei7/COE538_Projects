@@ -21,10 +21,10 @@
 * Code section                                                     *
 *                                                                  *
 ********************************************************************
-              ORG $3000
-FIRSTNUM      FCB $0A       ; First Number
-SECNUM        FCB $FF      ; Second Number
-SUM           RMB 1        ; Result of addition
+                  ORG $3000
+MULTIPLICAND      FCB $05       ; First Number
+MULTIPLIER        FCB $00       ; Second Number
+PRODUCT           RMB 2         ; Result (RMB "#of bytes allocated")
 
 ********************************************************************
 * The actual program starts here                                   *
@@ -33,10 +33,12 @@ SUM           RMB 1        ; Result of addition
               ORG $4000
 Entry:
 _Startup:
-              LDAA FIRSTNUM ; Get the first number into ACCA
-              ADDA SECNUM   ; Add to it the second number
-              STAA SUM      ; and store the sum
-              SWI           ; break to the monitor
+              LDAA MULTIPLICAND   ; Get the first number into ACCA
+              LDAB MULTIPLIER     ; Add to it the second number
+              MUL          ;
+              
+              STD PRODUCT       ; and store the sum
+              SWI                ; break to the monitor
 
 
 

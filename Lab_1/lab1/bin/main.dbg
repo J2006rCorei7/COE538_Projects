@@ -1,16 +1,16 @@
 ;*****************************************************************
-;* This stationery serves as the framework for a                 *
-;* user application (single file, absolute assembly application) *
-;* For a more comprehensive program that                         *
-;* demonstrates the more advanced functionality of this          *
-;* processor, please see the demonstration applications          *
-;* located in the examples subdirectory of the                   *
-;* Freescale CodeWarrior for the HC12 Program directory          *
+;* COE538 - Lab 1                                                *
+;*                                                               *
+;* This program multplies two unsigned 8 bit numbers and leaves  *
+;* the result in the 'PRODUCT' location                          *
+;*                                                               *
+;*                                                               *
+;* Author: Julian Reyes                                          *
 ;*****************************************************************
 
 ; export symbols
             XDEF Entry, _Startup            ; export 'Entry' symbol
-            ABSENTRY Entry        ; for absolute assembly: mark this as application entry point
+            ABSENTRY Entry                  ; for absolute assembly: mark this as application entry point
 
 
 
@@ -8552,10 +8552,10 @@ mNVFSEC_KEYEN:      equ    %10000000
 * Code section                                                     *
 *                                                                  *
 ********************************************************************
-              ORG $3000
-FIRSTNUM      FCB $0A       ; First Number
-SECNUM        FCB $FF      ; Second Number
-SUM           RMB 1        ; Result of addition
+                  ORG $3000
+MULTIPLICAND      FCB $05       ; First Number
+MULTIPLIER        FCB $00       ; Second Number
+PRODUCT           RMB 2         ; Result (RMB "#of bytes allocated")
 
 ********************************************************************
 * The actual program starts here                                   *
@@ -8564,10 +8564,12 @@ SUM           RMB 1        ; Result of addition
               ORG $4000
 Entry:
 _Startup:
-              LDAA FIRSTNUM ; Get the first number into ACCA
-              ADDA SECNUM   ; Add to it the second number
-              STAA SUM      ; and store the sum
-              SWI           ; break to the monitor
+              LDAA MULTIPLICAND   ; Get the first number into ACCA
+              LDAB MULTIPLIER     ; Add to it the second number
+              MUL          ;
+              
+              STD PRODUCT       ; and store the sum
+              SWI                ; break to the monitor
 
 
 
