@@ -22,8 +22,8 @@
 *                                                                  *
 ********************************************************************
                   ORG $3000
-MULTIPLICAND      FCB $05       ; First Number
-MULTIPLIER        FCB $00       ; Second Number
+MULTIPLICAND      FCB 24       ; First Number
+MULTIPLIER        FCB 33    ; Second Number
 PRODUCT           RMB 2         ; Result (RMB "#of bytes allocated")
 
 ********************************************************************
@@ -33,8 +33,8 @@ PRODUCT           RMB 2         ; Result (RMB "#of bytes allocated")
               ORG $4000
 Entry:
 _Startup:
-              LDAA MULTIPLICAND   ; Get the first number into ACCA
-              LDAB MULTIPLIER     ; Add to it the second number
+              LDAB MULTIPLICAND   ; Get the first number into ACCA
+              LDAA MULTIPLIER     ; Add to it the second number
               MUL          ;
               
               STD PRODUCT       ; and store the sum
