@@ -21,11 +21,11 @@
 ;* turn on display, cursor and blinking off. Shift cursor right. *                                                             
 ;*****************************************************************
 
-initLCD     BSET  DDRB,%11110000      ; Configure PB7-4 for output. 
+initLCD     BSET  DDRB,%11111111      ; Configure PB7-0 for output. 
             BSET  DDRJ,%11000000      ; Configure PJ7 and 6 for output.  (addrss of J is 16 bits)
             LDY   #2000               ; Wait for LCD to be ready
             jsr   del_50us
-            ldaa  #$28                ; set 4-bit data, 2-line display
+            ldaa  #$38                ; set 8-bit data, 2-line display
             jsr   cmd2LCD              
             ldaa  #$0C                ; display on, cursor off, blinking off
             jsr   cmd2LCD
@@ -45,7 +45,7 @@ initLCD     BSET  DDRB,%11110000      ; Configure PB7-4 for output.
 ;********************************************************************* 
 clrLCD      ldaa  #$01                ; Clear Cursor and return to home position
             jsr   cmd2LCD
-            ldy   #40                 ; Wait until command is complete
+            ldy   #50                 ; Wait until command is complete
             jsr   del_50us
             rts
 
@@ -97,21 +97,9 @@ dataMov     bset LCD_CNTR,LCD_E   ; Sets Enable pin high (starts data W)
             staa LCD_DAT          ; Send upper 4 bits to LCD (Lower ignored)
             bclr LCD_CNTR,LCD_E   ; Pull LCD E-signal low to finish write
 
-            ; Move lower bits to upper to write again. 
-            ; Shift to left*
             
-            lsla
-            lsla
-            lsla
-            lsla 
             
-            ;shift 4
-            
-            bset LCD_CNTR,LCD_E    ; Sets Enable pin high (starts data W)
-            staa LCD_DAT                ; Send upper 4 bits to LCD (Lower ignored)
-            bclr LCD_CNTR,LCD_E    ; Pull LCD E-signal low to finish write
-            
-            LDY #1                ; Add Delay
+            LDY #2                ; Add Delay
             JSR del_50us          ; Jump to delay Subroutine
             rts                   ; End Subroutine
 
@@ -156,7 +144,7 @@ out         RTS                   ; End.
 ; In the example code, the total cycles is 17 in the loop.
 
 del_50us:   PSHX                  ;2 E-clk        
-eloop:      LDX     #30          ;2 E-clk  - loop cycles start here
+eloop:      LDX     #50          ;2 E-clk  - loop cycles start here
 iloop:      PSHA                  ;2 E-clk
             PULA                  ;3 E-clk
             PSHA                  ;2 E-clk  - push A to stack 
