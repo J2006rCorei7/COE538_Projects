@@ -1,0 +1,50 @@
+;---------------------------------------------------------------------------
+;               Display Calibration Status
+
+DISPLAY_CAL     LDX  #CAL_TOP_TXT         ; Load fixed labels into the buffers
+                LDY  #TOP_LINE
+                JSR  STRCPY
+                LDX  #CAL_BOT_TXT
+                LDY  #BOT_LINE
+                JSR  STRCPY
+
+                LDAA CALIBRATE_STAGE      ; Stage as one ASCII digit
+                ADDA #'0'
+                STAA TOP_LINE+6
+
+                LDAA THRESHOLD_A
+                JSR  BIN2ASC
+                STD  TOP_LINE+10
+                LDAA THRESHOLD_B
+                JSR  BIN2ASC
+                STD  TOP_LINE+15
+
+                LDAA THRESHOLD_C
+                JSR  BIN2ASC
+                STD  BOT_LINE+2
+                LDAA THRESHOLD_D
+                JSR  BIN2ASC
+                STD  BOT_LINE+7
+                LDAA THRES_EF_LOW
+                JSR  BIN2ASC
+                STD  BOT_LINE+12
+                LDAA THRES_EF_HIGH
+                JSR  BIN2ASC
+                STD  BOT_LINE+17
+
+                LDAA #CLEAR_HOME          ; Same LCD update as DISPLAY_SENSORS
+                JSR  cmd2LCD
+                LDY  #40
+                JSR  del_50us
+                LDX  #TOP_LINE
+                JSR  putsLCD
+                LDAA #LCD_SEC_LINE
+                JSR  LCD_POS_CRSR
+                LDX  #BOT_LINE
+                JSR  putsLCD
+                RTS
+
+CAL_TOP_TXT     FCC  'STAGE:0 A:00 B:00   '   ; 20 chars
+                FCB  NULL
+CAL_BOT_TXT     FCC  'C:00 D:00 L:00 H:00 '   ; 20 chars
+                FCB  NULL
