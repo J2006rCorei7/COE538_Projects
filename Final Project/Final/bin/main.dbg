@@ -5463,6 +5463,27 @@ mNVFSEC_KEYEN:      equ    %10000000
 
 
 
+;-
+
+STOP    EQU     1
+
+
+
+DISPATCHER      LDAA    CURRENT_STATE           
+                CMPA    #STOP                   ; If State=Stop, Check Back Bumper
+                BNE     BUMPER_LOGIC            ;  if pressed go FWD else continue
+                JSR     FWD_STATE               ;
+                
+BUMPER_LOGIC    BRSET   PORTAD0,$08,STOP_STATE  ; If REAR_BUMP, Branch to STOP  
+                BRSET   PORTAD0,$04,TURN_180    ; If FWD_BUMP, Branch to TURN_180
+
+CURRENT_STATE
+FWD_STATE
+STOP_STATE
+TURN_180
+
+
+;-
 ;---------------------------------------------------------------------------
 ;                'Read Guider' Demo Routine
 ;
