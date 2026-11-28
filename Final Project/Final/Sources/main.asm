@@ -115,7 +115,7 @@ DISPATCHER      LDAA    CURRENT_STATE
 
                 CMPA    #RUN                    ; If State=RUN,
                 BNE     NOT_RUN                 ;
-                JSR     RUN_STATE               ;  then call the STOP routine
+                JSR     RUN_STATE               ;  then call the RUN routine
                 JMP     DISPATCHER_EXIT         ;  and exit
           
 NOT_RUN         CMPA    #STOP                   ; If State=STOP,
@@ -519,8 +519,8 @@ _Startup:
                 CLI                  ; Enable interrupts
                 
                 JSR INIT             ; Initialize ports
-                JSR openADC          ; Initialize the ATD
-                JSR openLCD          ; Initialize the LCD
+                JSR initADC          ; Initialize the ATD
+                JSR initLCD          ; Initialize the LCD
                 JSR CLR_LCD_BUF      ; Write 'space' characters to the LCD buffer
                 JSR CALIBRATE        ; Calibrate sensor thresholds
 
@@ -552,7 +552,7 @@ INIT            BCLR DDRAD,$FF       ; Make PORTAD an input (DDRAD @ $0272)
 ;---------------------------------------------------------------------------
 ;               Initialize the ADC
 
-openADC         MOVB #$80,ATDCTL2    ; Turn on ADC (ATDCTL2 @ $0082)
+initADC         MOVB #$80,ATDCTL2    ; Turn on ADC (ATDCTL2 @ $0082)
                 LDY  #1              ; Wait for 50 us for ADC to be ready
                 JSR  del_50us        ;    - " -
                 MOVB #$20,ATDCTL3    ; 4 conversions on channel AN1 (ATDCTL3 @ $0083)
@@ -1043,7 +1043,7 @@ BIN2ASC         PSHA                   ; Save a copy of the input number on the 
 ;---------------------------------------------------------------------------
 ;               Initialize the LCD
 
-openLCD         LDY  #2000             ; Wait 100 ms for LCD to be ready
+initLCD         LDY  #2000             ; Wait 100 ms for LCD to be ready
                 JSR  del_50us          ;       "
                 LDAA #INTERFACE        ; Set 8-bit data, 2-line display, 5x8 font
                 JSR  cmd2LCD           ;       "
