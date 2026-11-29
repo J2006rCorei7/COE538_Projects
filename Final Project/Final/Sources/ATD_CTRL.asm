@@ -1,5 +1,6 @@
 ;*****************************************************************
-; *              11/3/2026 - Julian Reyes - Coe528               *
+; *               3/11/2026 - Julian Reyes - Coe528              *
+; *              28/11/2026 - Edited by Karl Heaysman            *    
 ;*****************************************************************
 
 ; --------------------------------------------------------------
@@ -14,13 +15,17 @@
 ;                           LCD_CTRL.asm
 ; --------------------------------------------------------------
 
-initAD      MOVB  #$C0,ATDCTL2
-            LDY   #22           ; Give a hot second to initalize
-            JSR   del_50us
-            MOVB  #$00,ATDCTL3
-            MOVB  #$85,ATDCTL4
-            BSET  ATDDIEN,$0C
-            RTS
+
+;---------------------------------------------------------------------------
+;               Initialize the ADC
+
+initADC         MOVB #$80,ATDCTL2    ; Turn on ADC (ATDCTL2 @ $0082)
+                LDY  #1              ; Wait for 50 us for ADC to be ready
+                JSR  del_50us        ;    - " -
+                MOVB #$20,ATDCTL3    ; 4 conversions on channel AN1 (ATDCTL3 @ $0083)
+                MOVB #$97,ATDCTL4    ; 8-bit resolution, prescaler=48 (ATDCTL4 @ $0084)
+                BSET ATDDIEN,$0C     ; configure pins AN03,AN02 as digital inputs
+                RTS
 
 
 ; b16todec.asm 
