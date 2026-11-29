@@ -6,13 +6,13 @@
 
 ;___________________________________________________________________________________
 ;                                     Notes:                                       |
-                                                                                   |
+;                                                                                  |
 ; RAM space: $3800 - $3FFF                                                         |
 ; ROM space: $8000 - $BFFF, $C000 - $FFFF                                          |
-                                                                                   |
+;                                                                                  |
 ; Bumpers                                                                          |
 ;   0=Pressed, 1=Not Pressed                                                       |
-                                                                                   |
+;                                                                                  |
 ; Photoresistor O/P's                                                              |
 ;   A-D Lighter = Lower, 1byte                                                     |
 ;   E,F differential:                                                              |
@@ -21,9 +21,9 @@
 ;    Black    |     White     |     Lower                                          |
 ;    White    |     Black     |    Higher                                          |
 ;   ______________________________________                                         |
-                                                                                   |
-                                                                                   |
-                                                                                   |
+;                                                                                  |
+;                                                                                  |
+;                                                                                  |
 ; - Init                                                                           |
 ;   - Stack init                                                                   |
 ;   - LCD init                                                                     |
@@ -121,10 +121,20 @@ PR_C            RMB 1
 PR_D            RMB 1
 PR_EF           RMB 1
 
+; BCD
+TEN_THOUS       RMB 1
+THOUSANDS       RMB 1
+HUNDREDS        RMB 1
+TENS            RMB 1
+UNITS           RMB 1
+NO_BLANK        RMB 1
+BCD_SPARE       RMB 1
+
 ; Counter
 TOF_COUNTER     RMB 1
 
 ; States
+CURRENT_STATE   RMB 1
 STOP            EQU 0
 IDLE            EQU 1
 RUN             EQU 2
@@ -438,7 +448,7 @@ IDLE_STATE      BRCLR   PORTAD0,$04,NO_IDLE     ; If /FWD_BUMP
                 BRA     IDLE_EXIT
                 
 NO_IDLE         NOP     ; Else
-STOP_EXIT       RTS     ;  return to the dispatcher  
+IDLE_EXIT       RTS     ;  return to the dispatcher  
 
 ;---------------------------------------------------------------------------
 ;               Run State Routine                                          

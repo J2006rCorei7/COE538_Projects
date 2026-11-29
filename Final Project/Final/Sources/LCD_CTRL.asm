@@ -1,5 +1,6 @@
 ;*****************************************************************
 ; *              10/9/2026 - Julian Reyes - Coe528               *
+; *             28/11/2026 - Edited by Karl Heaysman             *
 ;*****************************************************************
 
 
@@ -30,28 +31,34 @@
 ;* turn on display, cursor and blinking off. Shift cursor right. *                                                             
 ;*****************************************************************
 
-initLCD     BSET  DDRB,%11111111      ; Configure PB7-0 for output. 
-            BSET  DDRJ,%11000000      ; Configure PJ7 and 6 for output.  (addrss of J is 16 bits)
-            LDY   #2000               ; Wait for LCD to be ready
-            jsr   del_50us
-            ldaa  #$38                ; set 8-bit data, 2-line display
-            jsr   cmd2LCD              
-            ldaa  #$0C                ; display on, cursor off, blinking off
-            jsr   cmd2LCD
-            ldaa  #$06                ; move cursor right after entering a character 
-            jsr   cmd2LCD
-            LDY   #00
-            rts
-            
-           
-           
-           
+;---------------------------------------------------------------------------
+;     Routines to control the Liquid Crystal Display
+
+;---------------------------------------------------------------------------
+;               Initialize the LCD
+
+initLCD         BSET DDRB,$FF          ; Make PORTB an output (DDRB @ $0003)
+                BSET DDRJ,$C0          ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A) 
+                LDY  #2000             ; Wait 100 ms for LCD to be ready
+                JSR  del_50us          ;       "
+                LDAA #INTERFACE        ; Set 8-bit data, 2-line display, 5x8 font
+                JSR  cmd2LCD           ;       "
+                LDAA #CURSOR_OFF       ; Display on, cursor off, blinking off
+                JSR  cmd2LCD           ;       "
+                LDAA #SHIFT_OFF        ; Move cursor right (address increments, no char. shift)
+                JSR  cmd2LCD           ;       "
+                LDAA #CLEAR_HOME       ; Clear the display and home the cursor
+                JSR  cmd2LCD           ;       "
+                LDY  #40               ; Wait 2 ms until "clear display" command is complete
+                JSR  del_50us          ;       "
+                RTS               
+
            
             
 
-;*********************************************************************
-;* Clear display and home cursor                                     * 
-;********************************************************************* 
+;---------------------------------------------------------------------------
+;               Clear display and home cursor                                     * 
+
 clrLCD      ldaa  #$01                ; Clear Cursor and return to home position
             jsr   cmd2LCD
             ldy   #50                 ; Wait until command is complete
@@ -63,59 +70,112 @@ clrLCD      ldaa  #$01                ; Clear Cursor and return to home position
 
 
 
-;*********************************************************************
-;* This function sends a command in accumulator A to the LCD         * 
-;********************************************************************* 
-cmd2LCD:    bclr  LCD_CNTR,LCD_RS ; Select the LCD IR
-            ; "LOW(<oper>)" Returns the lower byte of the address 
-            ; See S12(X) Assembler Manual (NXP.com) Page 243
-            jsr   dataMov         ; Send Data to IR
-            rts
+;---------------------------------------------------------------------------
+;               Send a command in accumulator A to the LCD
 
+cmd2LCD         BCLR LCD_CNTR,LCD_RS   ; Select the LCD Instruction register
+                JSR  dataMov           ; Send data to IR or DR of the LCD
+                RTS   	      
 
+;---------------------------------------------------------------------------
+;               Send a character in accumulator in A to LCD
 
+putcLCD	        BSET LCD_CNTR,LCD_RS   ; select the LCD Data register
+                JSR  dataMov           ; send data to IR or DR of the LCD
+                RTS
+                
+;---------------------------------------------------------------------------
+;               Send a NULL-terminated string pointed to by X
 
+putsLCD	        LDAA 1,X+              ; get one character from the string
+                BEQ  donePS	           ; reach NULL character?
+                JSR  putcLCD
+                BRA  putsLCD
+donePS          RTS
 
-;*********************************************************************
-;* This function outputs a NULL-terminated string pointed to by X    * 
-;********************************************************************* 
-putsLCD     ldaa  1,X+            ; Get one char from the string
-            beq   donePS          ; Reach Null char? (If yes branch to donePS)
-            JSR   putcLCD        ; If not at null, send char to LCD.
-            BRA   putsLCD
-donePS      RTS
+;---------------------------------------------------------------------------
+;               Send data to the LCD IR or DR depending on the RS signal
 
+dataMov         BSET LCD_CNTR,LCD_E    ; pull the LCD E-sigal high
+                STAA LCD_DAT           ; send the 8 bits of data to LCD
+                NOP
+                NOP
+                NOP
+                BCLR LCD_CNTR,LCD_E    ; pull the E signal low to complete the write operation
+	      
+                LDY	 #1    	           ; adding this delay will complete the internal
+                JSR	 del_50us          ; operation for most instructions
+                RTS    
 
+;---------------------------------------------------------------------------
+;               Position the Cursor
 
-;*********************************************************************
-;* This Function outputs the character in accumulator A to LCD       * 
-;********************************************************************* 
-putcLCD     BSET  LCD_CNTR,LCD_RS  ; Select the LCD Data Register (DR)
-            JSR   dataMov         ; Send Data to DR
-            RTS
+; This routine positions the display cursor in preparation for the writing
+;  of a character or string.
+; For a 20x2 display:
+; The first line of the display runs from 0 .. 19.
+; The second line runs from 64 .. 83.
+ 
+; The control instruction to position the cursor has the format
+;            1aaaaaaa
+; where aaaaaaa is a 7 bit address.
 
+; Passed:   7 bit cursor Address in ACCA
+; Returns:  Nothing
+; Side Effects: None
 
+LCD_POS_CRSR    ORAA #%10000000        ; Set the high bit of the control word
+                JSR  cmd2LCD           ;  and set the cursor address    
+                RTS 
 
-;*********************************************************************
-;* This Function Sends data to the LCD IR or DR depending on the RS  * 
-;*********************************************************************  
+;---------------------------------------------------------------------------
+;               50 Microsecond Delay
 
-; LCD only reads Most Significant Nibble (MSN). Lower bits are ignored. 
+del_50us        PSHX                   ; (2 E-clk) Protect the X register 
+eloop           LDX #300               ; (2 E-clk) Initialize the inner loop counter
+iloop           NOP                    ; (1 E-clk) No operation
+                DBNE  X,iloop          ; (3 E-clk) If the inner cntr not 0, loop again
+                DBNE  Y,eloop          ; (3 E-clk) If the outer cntr not 0, loop again
+                PULX                   ; (3 E-clk) Restore the X register
+                RTS                    ; (5 E-clk) Else return
+                
+;---------------------------------------------------------------------------
+;               Binary to ASCII
 
-dataMov     bset LCD_CNTR,LCD_E   ; Sets Enable pin high (starts data W)
-            staa LCD_DAT          ; Send upper 4 bits to LCD (Lower ignored)
-            bclr LCD_CNTR,LCD_E   ; Pull LCD E-signal low to finish write
+; Converts an 8 bit binary value in ACCA to the equivalent ASCII character 2
+;  character string in accumulator D
+; Uses a table-driven method rather than various tricks.
 
-            
-            
-            LDY #2                ; Add Delay
-            JSR del_50us          ; Jump to delay Subroutine
-            rts                   ; End Subroutine
+; Passed: Binary value in ACCA
+; Returns: ASCII Character string in D
+; Side Fx: ACCB is destroyed
 
+HEX_TABLE       FCC '0123456789ABCDEF' ; Table for converting values
 
+BIN2ASC         PSHA                   ; Save a copy of the input number on the stack
+                TAB                    ;  and copy it into ACCB
+                ANDB #%00001111        ; Strip off the upper nibble of ACCB
+                CLRA                   ; D now contains 000n where n is the LSnibble
+                ADDD #HEX_TABLE        ; Set up for indexed load
+                XGDX                
+                LDAA 0,X               ; Get the LSnibble character
+
+                PULB                   ; Retrieve the input number into ACCB
+                PSHA                   ; and push the LSnibble character in its place
+                RORB                   ; Move the upper nibble of the input number
+                RORB                   ;  into the lower nibble position.
+                RORB
+                RORB 
+                ANDB #%00001111        ; Strip off the upper nibble
+                CLRA                   ; D now contains 000n where n is the MSnibble 
+                ADDD #HEX_TABLE        ; Set up for indexed load
+                XGDX                                                               
+                LDAA 0,X               ; Get the MSnibble character into ACCA
+                PULB                   ; Retrieve the LSnibble character into ACCB
+                RTS
                 
 ;*******************************************************************
-;* Binary to ASCII                                                 *
+;* Older 4-bit Binary to ASCII                                     *
 ;*******************************************************************  
 
 ; In essence, left HLF shifts the nibble data to the right, only 
@@ -143,39 +203,3 @@ rightHLF    ANDA    #$0F          ; Mask top half of Accumulator
             
             ADDA    #$07          ; Convert Hex to A-F by adding to A
 out         RTS                   ; End.
-  
-
-;*******************************************************************
-;*          ([Y] x 50us)-delay subroutine. E-clk=41,67ns.          *
-;*******************************************************************
-; One set of PSHA and PULA is 5 E-clk cycles
-; The E loop executes 30 times so we would roughly need an extra total 40 cycles. 
-; In the example code, the total cycles is 17 in the loop.
-
-del_50us:   PSHX                  ;2 E-clk        
-eloop:      LDX     #50           ;2 E-clk  - loop cycles start here
-iloop:      PSHA                  ;2 E-clk
-            PULA                  ;3 E-clk
-            PSHA                  ;2 E-clk  - push A to stack 
-            PULA                  ;3 E-clk  - pull from stack to A
-            PSHA                  ;2 E-clk
-            PULA                  ;3 E-clk
-            PSHA                  ;2 E-clk
-            PULA                  ;3 E-clk
-            PSHA                  ;2 E-clk
-            PULA                  ;3 E-clk
-            PSHA                  ;2 E-clk
-            PULA                  ;3 E-clk
-            NOP                   ;1 E-clk   - useless here
-            
-            DBNE X, iloop         ;3 E-clk    - Loop ends here.
-            DBNE Y, eloop         ;3 E-clk
-            PULX                  ;3 E-clk
-            RTS                   ;5 E-clk
-            
-            ; Total loop Cycles 40.
-            ; Resulting time 50us.
-
-
-  
-

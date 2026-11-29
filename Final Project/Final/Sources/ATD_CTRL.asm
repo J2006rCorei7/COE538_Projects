@@ -150,5 +150,5 @@ C_UNITS     LDAA  UNITS ;Noblank checknecessary,converttoascii.
             ORAA  #$30
             STAA  UNITS
 
-            RTS ;We�redone
+            RTS ;We're done
  
