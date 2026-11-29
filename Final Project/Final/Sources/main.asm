@@ -139,6 +139,20 @@ STOP            EQU 0
 IDLE            EQU 1
 RUN             EQU 2
 
+; Driving Intervals
+FWD_INTERVAL    EQU 1   ; 5ms delay (at 23Hz)
+REV_INTERVAL    EQU 1   ; 5ms delay (at 23Hz)
+T180_INTERVAL   EQU 46  ; 2s  delay (at 23Hz)
+LTURN_INTERVAL  EQU 23  ; 1s  delay (at 23Hz)
+RTURN_INTERVAL  EQU 23  ; 1s  delay (at 23Hz)
+
+; Driving Time
+T_FWD           ds.b 1
+T_REV           ds.b 1
+T_180           ds.b 1     
+T_LTURN         ds.b 1
+T_RTURN         ds.b 1
+
 ; messages
 err_msg_dispatch    dc.b  "ERR: UNDEF STATE",0
 err_msg_run_state   dc.b  "ERR: A&C != 1or0",0
@@ -518,7 +532,7 @@ C_NOT_ZERO      LDAA    PR_A                    ; If A=0, At junction or S turn
 A_NOT_ZERO      LDAA    PR_D                    ; If D=1,
                 BNE     RIGHT_TURN_START        ;  Right turn on T junction
                 
-                BRA     FWD_TURN_START          ; Else FWD (even on left T junction)
+                BRA     FWD_START               ; Else FWD (even on left T junction)
                 
 ;               Error Message                
                 LDAA    #$C0
@@ -527,12 +541,85 @@ A_NOT_ZERO      LDAA    PR_D                    ; If D=1,
                 JSR     putsLCD
                 SWI     ; Error, A and C are neither 1 nor 0
                 
+;---------------------------------------------------------------------------
+;               State Initializations
+
+INIT_STOP       ; Turn off the drive motors
+                JSR     starOff
+                JSR     portOff
+                RTS
+
+
+INIT_IDLE       ; Change state to Idle (No actual changes from stop)
+                NOP
+                RTS
+
+
+INIT_RUN        ; Turn on Motors (FWD)
+                JSR     starFWD
+                JSR     portFWD
+                JSR     starOn
+                JSR     portOn
+                RTS        
+
+;---------------------------------------------------------------------------
+;                   Motor Controls (Temporary) <-------------------------------------------------------
                 
+FWD_START           BRA     INIT_RUN          ; SR just turns on motors in FWD
+                    LDY     #2000             ; Go FWD for 100ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT   
                 
+REV_START           JSR     starREV           
+                    JSR     portREV
+                    LDY     #2000             ; Go REV for 100ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT
+                
+LEFT_TURN_START     JSR     starREV
+                    JSR     portFWD
+                    LDY     #10000            ; Turn Left for 500ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT     
+                
+RIGHT_TURN_START    JSR     starFWD
+                    JSR     portREV           
+                    LDY     #10000            ; Turn Right for 500ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT      
+                
+TURN_180_START      JSR     starREV
+                    JSR     portREV
+                    LDY     #5000             ; REV for 250ms
+                    JSR     del_50us          ;     "
+                    JSR     portFWD
+                    LDY     #20000            ; Turn Right for 1s
+                    JSR     del_50us
+                    JMP     DISPATCHER_EXIT
+                  
+S_LEFT_TURN_START   JSR     starREV
+                    JSR     portFWD
+                    LDY     #2000            ; Turn Left for 100ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT     
+                
+S_RIGHT_TURN_START  JSR     starFWD
+                    JSR     portREV           
+                    LDY     #2000            ; Turn Right for 100ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT                   
+                
+
+;---------------------------------------------------------------------------
+;               FILLER NAMES TO TEST IF CODE COMPILES
+
+UPDATE_DISPLAY
+SENSOR_ROUTINE
+
                 
                 
 ;---------------------------------------------------------------------------
-;              Subroutine Libraries                                        *
+;               Subroutine Libraries                                        
 
                 INCLUDE 'LCD_CTRL.asm'
                 INCLUDE 'ATD_CTRL.asm'
@@ -540,23 +627,26 @@ A_NOT_ZERO      LDAA    PR_D                    ; If D=1,
                 INCLUDE 'Guider_CTRL.asm'
 
 ;---------------------------------------------------------------------------
-;              Interrupt Service Routines                                  *
+;               Interrupt Service Routines                                  
 
 TOF_ISR         INC     TOF_COUNTER     ; Increment the overflow counter
                 LDAA    #$80            ; Clear TOF flag
                 STAA    TFLG2
                 RTI                   
 
-ENABLE_TOF      LDAA    #%10000100   
+ENABLE_TOF      CLR     TOF_COUNTER     ; Clear TOF Counter
+                LDAA    #%10000100   
                 STAA    TSCR1           ; Enable TCNT by setting bit 7
             
                 STAA    TFLG2           ; Clear the TOF flag by writing to bit 7
                 LDAA    #%10000100      ; Turn timer overflow interrupt on by setting bit 7
                 STAA    TSCR2           ;      in TSCR2 and select prescale factor equal to 16
+                CLI                     ; end by enabling Interrupts
                 RTS
             
 
-DISABLE_TOF     LDAA    #%00000100      ; Turn timer overflow interrupt off by clearing bit 7
+DISABLE_TOF     SEI                     ; Begin by disabling Interrupts
+                LDAA    #%00000100      ; Turn timer overflow interrupt off by clearing bit 7
                 STAA    TSCR2           ;      in TSCR2 and leave prescale factor at 16
                 RTS
 

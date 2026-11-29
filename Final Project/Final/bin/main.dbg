@@ -1,6 +1,59 @@
 ;****************************************************************************
-;*                 lab 7                                                    *
+;*                 COE538 Final Project                                     *
+;*        Due: 4/12/2026                                                    *
+;*        Contributors: Mohammed Abdu, Karl Heaysman, Julian Reyes          *
 ;****************************************************************************
+
+;___________________________________________________________________________________
+;                                     Notes:                                       |
+;                                                                                  |
+; RAM space: $3800 - $3FFF                                                         |
+; ROM space: $8000 - $BFFF, $C000 - $FFFF                                          |
+;                                                                                  |
+; Bumpers                                                                          |
+;   0=Pressed, 1=Not Pressed                                                       |
+;                                                                                  |
+; Photoresistor O/P's                                                              |
+;   A-D Lighter = Lower, 1byte                                                     |
+;   E,F differential:                                                              |
+;   ______________________________________                                         |
+;     Left    |     Right     |     Value                                          |
+;    Black    |     White     |     Lower                                          |
+;    White    |     Black     |    Higher                                          |
+;   ______________________________________                                         |
+;                                                                                  |
+;                                                                                  |
+;                                                                                  |
+; - Init                                                                           |
+;   - Stack init                                                                   |
+;   - LCD init                                                                     |
+;   - ATD init                                                                     |
+;   - Port DDR                                                                     |
+;   -                                                                              |
+;   - Calibrate Photoresistors                                                     |
+;     - Press bumper once on white board & once on black board                     |
+;                                                                                  |
+; - Main Loop                                                                      |
+;   - Sensor Input                                                                 |
+;     - Bumpers                                                                    |
+;     - Photo Resistors                                                            |
+;       - Read Values                                                              |
+;       - 1 or 0 If > threshold                                                    |
+;       - FF or 0 or 1 for E,F                                                     |
+;                                                                                  |
+;   - Logic                                                                        |
+;     - Output SR's                                                                |
+;                                                                                  |
+;   - Display                                                                      |
+;     - State                                                                      |
+;     - Alive LED                                                                  |
+;     - Battery Voltage                                                            |
+;     - Photoresistor Vals                                                         |
+;     - Bumper Vals                                                                |
+;                                                                                  |
+; - End Loop                                                                       |
+;___________________________________________________________________________________
+
 
 ; export symbols
             XDEF Entry, _Startup            ; export 'Entry' symbol
@@ -8,7 +61,7 @@
 
 
 
-; Include derivative-specific definitions 
+; Includes 
 		INCLUDE 'derivative.inc' 
 
  ; Note: This file is recreated by the project wizard whenever the MCU is
@@ -5461,190 +5514,8 @@ mNVFSEC_KEYEN:      equ    %10000000
 
 		
 
-
-
-;---------------------------------------------------------------------------
-;                'Read Guider' Demo Routine
-;
-; Reads the eebot guider sensors and displays the values
-;  on the Liquid Crystal Display.
-
-; Peter Hiscocks
-; Version 2
-
-; Modified from version 1 to support selection of the individual LED
-;  associated with a sensor, to reduce crosstalk from unselected sensor
-;  LEDs.
-; The guider hardware was modified with the addition of a 74HC138 decoder that
-;  drives the individual LEDs, so that only the LED associated with a given
-;  sensor is ON when that sensor is being read.
-; This requires that the software be modified to enable the decoder with bit PA5
-;  in PORTA.
-; The CdS cells are very slow in responding to changes in light, so a 20
-;  millisecond delay is inserted between selecting a particular sensor and
-;  reading its value.
-; Substantial improvement:
-;       Draws less battery current for longer life
-;       Creates less heat in the 5V logic regulator
-;       Much greater contrast between dark and light readings
-
-; Overview:
-; --------
-; This program is intended as a test routine for the guider sensors of the
-;  eebot robot and contains routines that will be useful in the robot
-;  guidance project.
-; The guider consists of four absolute brightness sensors and one
-;  differential brightness pair of sensors. They are arranged at the nose of
-;  the robot in the following pattern (viewed from above):
-
-;                         A
-;                      B  C  D
-;                        E-F
-
-; The sensors are cadmium sulphide (CdS) photoresistive cells, for which the
-;  resistance increases with decreasing light level. The absolute cells
-;  A,B,C and D are driven from a constant current source, and the voltage
-;  across the cell measured via the HCS12 A/D converter channel AN1. Thus
-;  the sensor reading increases as the sensor becomes darker (over a black
-;  line, for example).
-
-; The differential sensor E-F is a voltage divider with the two CdS cells E
-;  and F separated 0.75 inches, which is the width of electrical tape. It is
-;  intended to be used to track the edges of the electrical tape 'line' once
-;  the absolute cells have 'found' a black line. Cell E is at the top of the
-;  divider, so as the reading from this sensor increases, cell E is becoming
-;  lighter, ie, cell E is straying onto the white background.
-;  Simultaneously, cell F is becoming darker as it moves over the black
-;  tape, and its resistance is increasing, aiding the same effect. The
-;  differential action should ignore ambient light.
-
-; The program reads the sensor values, hopefully without disturbing any
-;  other settings on the robot. The values are displayed in hexadecimal on
-;  the LCD. On the LCD display, the pattern is as described in the routine
-;  'DISPLAY_SENSORS'.
-
-; The 4 absolute sensors should show readings equivalent to approximately 2
-;  volts when over a light surface and 4 volts when covered by a finger. The
-;  range from light background to black tape background is typically 1.5 volts
-;  over a light background to 2.4 volts over black tape.
-; We have yet to quantify the readings from the differential sensor E-F.
-
-; Using the program:
-; -----------------
-; Connect the eebot chassis to an HCS12 computer board as usual. Load
-;  'read-guider' profram into the microcomputer. Run the routine 'MAIN'. The
-;  display should show the five sensor readings. Placing a finger over
-;  one of the sensors to block its illumination should cause the reading to
-;  increase significantly. Be extremely careful not to bend the sensors or
-;  LED illuminators when doing this.
-
-; equates section
-
-; A/D Converter Equates (all these are done in the 9S12C32.inc file):
-;----------------------
-; ATDCTL2 EQU $0082 ; A/D Control Register 2
-;       7   6   5   4   3   2   1   0
-;      --- --- --- --- --- --- --- --- 
-;     |   |   |   |   |   |   |   |   | 
-;      --- --- --- --- --- --- --- --- 
-;       ^   ^   ^   ^   ^   ^   ^   ^
-;       |   |   |   |   |   |   |   |
-;       |
-;       +--------ADPU: 0 = A/D powered down
-;                      1 = A/D powered up
-;
-; ATDCTL3 EQU $0083 ; A/D Control Register 3
-;       7   6   5   4   3   2   1   0
-;      --- --- --- --- --- --- --- --- 
-;     |   |   |   |   |   |   |   |   | 
-;      --- --- --- --- --- --- --- --- 
-;       ^   ^   ^   ^   ^   ^   ^   ^
-;       |   |   |   |   |   |   |   |
-;           |   |   |   |   
-;           +---+---+---+--- Conversion Sequence Limit: 0001 = 1 conversion                
-;                                                       ...
-;                                                       0111 = 7 conversions
-;                                                       1xxx = 8 conversions
-;
-; ATDCTL4 EQU $0084 ; A/D Control Register 4
-;       7   6   5   4   3   2   1   0
-;      --- --- --- --- --- --- --- --- 
-;     |   |   |   |   |   |   |   |   | 
-;      --- --- --- --- --- --- --- --- 
-;       ^   ^   ^   ^   ^   ^   ^   ^
-;       |   |   |   |   |   |   |   |
-;       |           +---+---+---+---+-- ATD Clock Prescaler Bits: 00101 = :12                
-;       |                                                         01011 = :24 
-;       |                                                         10111 = :48
-;       |
-;       +--- SRES8: 0 = 10 bits
-;                   1 = 8  bits
-;
-; ATDCTL5 EQU $0085 ; A/D Control Register 5
-;       7   6   5   4   3   2   1   0
-;      --- --- --- --- --- --- --- --- 
-;     |   |   |   |   |   |   |   |   | 
-;      --- --- --- --- --- --- --- --- 
-;       ^   ^   ^   ^   ^   ^   ^   ^
-;       |   |   |   |   |   |   |   |
-;       |   |   |   |       +---+---+--- Channel Select                 
-;       |   |   |   |
-;       |   |   |   +-- MULT: 0 = Sample one channel
-;       |   |   |             1 = Sample several channels starting
-;       |   |   |                       with selected channel
-;       |   |   |
-;       |   |   +-- SCAN: 0 = Single conversion sequence per write to ADTCTL5
-;       |   |             1 = Continuous conversion sequences
-;       |   |
-;       |   +-- not used
-;       |
-;       +--- DJM: 0 = Left justified data in the result register
-;                 1 = Right justified data in the result register
-;
-; ATDSTAT0 EQU $0086 ; A/D Status Register 0
-;       7   6   5   4   3   2   1   0
-;      --- --- --- --- --- --- --- --- 
-;     |   |   |   |   |   |   |   |   | 
-;      --- --- --- --- --- --- --- --- 
-;       ^   ^   ^   ^   ^   ^   ^   ^
-;       |   |   |   |   |   |   |   |
-;       |
-;       +--------SCF: 0 = Conversion sequence not completed
-;                     1 = Conversion sequence has completed
-;
-; The A/D converter automatically puts the 4 results in these registers.
-; ATDDR0L  EQU $0091   ; A/D Result Register 0
-; ATDDR1L  EQU $0093   ; A/D Result Register 1
-; ATDDR2L  EQU $0095   ; A/D Result Register 2
-; ATDDR3L  EQU $0097   ; A/D Result Register 3
-
-; PORTA Register
-;--------------------------------
-; This register selects which sensor is routed to AN1 of the A/D converter
-;
-; PORTA EQU $0000 ; PORTA Register
-;       7   6   5   4   3   2   1   0
-;      --- --- --- --- --- --- --- ---
-;     |   |   |   |   |   |   |   |   |
-;      --- --- --- --- --- --- --- ---
-;       ^   ^   ^   ^   ^   ^   ^   ^
-;       |   |   |   |   |   |   |   |
-;       |   |   |   |   |   |   |   +--- Port Motor Direction (0 = FWD) 
-;       |   |   |   |   |   |   |
-;       |   |   |   |   |   |   +--- Starboard Motor Direction (0 = FWD)
-;       |   |   |   |   |   |
-;       |   |   |   +---+---+-- Sensor Select
-;       |   |   | 000  Sensor Line
-;       |   |   | 001  Sensor Bow
-;       |   |   | 010  Sensor Port
-;       |   |   | 011  Sensor Mid
-;       |   |   | 100  Sensor Starboard
-;       |   |   | 
-;       |   |   +-- Sensor LED enable (1 = ON)
-;       |   |
-;       +---+- not used                                           
-
-; Liquid Crystal Display Equates
+    INCLUDE 'LCD_def.inc'
+; Liquid Crystal Display Equates for COE538 EEBOT
 ;-------------------------------
 CLEAR_HOME      EQU $01              ; Clear the display and home the cursor
 INTERFACE       EQU $38              ; 8 bit interface, two line display
@@ -5657,11 +5528,24 @@ LCD_CNTR        EQU PTJ              ; LCD Control Register: E = PJ7, RS = PJ6
 LCD_DAT         EQU PORTB            ; LCD Data Register: D7 = PB7, ... , D0 = PB0
 LCD_E           EQU $80              ; LCD E-signal pin
 LCD_RS          EQU $40              ; LCD RS-signal pin
+    INCLUDE 'ATD_def.inc'
+; ATD definitions for COE538 eebot
 
+
+    INCLUDE 'Guider_def.inc'
 ; Other codes
 NULL            EQU 00               ; The string 'null terminator'
 CR              EQU $0D              ; 'Carriage Return' character
 SPACE           EQU ' '              ; The 'space' character
+
+
+
+
+
+                
+                        
+
+
 
 
 
@@ -5701,6 +5585,54 @@ THRESHOLD_D     RMB 1
 THRES_EF_LOW    RMB 1
 THRES_EF_HIGH   RMB 1
 
+; Photoresistor vals
+PR_A            RMB 1
+PR_B            RMB 1
+PR_C            RMB 1
+PR_D            RMB 1
+PR_EF           RMB 1
+
+; BCD
+TEN_THOUS       RMB 1
+THOUSANDS       RMB 1
+HUNDREDS        RMB 1
+TENS            RMB 1
+UNITS           RMB 1
+NO_BLANK        RMB 1
+BCD_SPARE       RMB 1
+
+; Counter
+TOF_COUNTER     RMB 1
+
+; States
+CURRENT_STATE   RMB 1
+STOP            EQU 0
+IDLE            EQU 1
+RUN             EQU 2
+
+; Driving Intervals
+FWD_INTERVAL    EQU 1   ; 5ms delay (at 23Hz)
+REV_INTERVAL    EQU 1   ; 5ms delay (at 23Hz)
+T180_INTERVAL   EQU 46  ; 2s  delay (at 23Hz)
+LTURN_INTERVAL  EQU 23  ; 1s  delay (at 23Hz)
+RTURN_INTERVAL  EQU 23  ; 1s  delay (at 23Hz)
+
+; Driving Time
+T_FWD           ds.b 1
+T_REV           ds.b 1
+T_180           ds.b 1     
+T_LTURN         ds.b 1
+T_RTURN         ds.b 1
+
+; messages
+err_msg_dispatch    dc.b  "ERR: UNDEF STATE",0
+err_msg_run_state   dc.b  "ERR: A&C != 1or0",0
+
+
+
+
+
+
 ; code section
 
                 ORG $4000            ; Start of program text (FLASH memory)
@@ -5713,8 +5645,8 @@ _Startup:
                 CLI                  ; Enable interrupts
                 
                 JSR INIT             ; Initialize ports
-                JSR openADC          ; Initialize the ATD
-                JSR openLCD          ; Initialize the LCD
+                JSR initADC          ; Initialize the ATD
+                JSR initLCD          ; Initialize the LCD
                 JSR CLR_LCD_BUF      ; Write 'space' characters to the LCD buffer
                 JSR CALIBRATE        ; Calibrate sensor thresholds
 
@@ -5738,38 +5670,8 @@ MAIN            JSR G_LEDS_ON        ; Enable the guider LEDs
 
 INIT            BCLR DDRAD,$FF       ; Make PORTAD an input (DDRAD @ $0272)
                 BSET DDRA,$FF        ; Make PORTA an output (DDRA @ $0002)
-                BSET DDRB,$FF        ; Make PORTB an output (DDRB @ $0003)
-                BSET DDRJ,$C0        ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A)
-                BSET ATDDIEN,$0C     ; configure pins AN03,AN02 as digital inputs
                 RTS
 
-;---------------------------------------------------------------------------
-;               Initialize the ADC
-
-openADC         MOVB #$80,ATDCTL2    ; Turn on ADC (ATDCTL2 @ $0082)
-                LDY  #1              ; Wait for 50 us for ADC to be ready
-                JSR  del_50us        ;    - " -
-                MOVB #$20,ATDCTL3    ; 4 conversions on channel AN1 (ATDCTL3 @ $0083)
-                MOVB #$97,ATDCTL4    ; 8-bit resolution, prescaler=48 (ATDCTL4 @ $0084)
-                RTS
-
-;---------------------------------------------------------------------------
-;               Clear LCD Buffer
-
-; This routine writes 'space' characters (ascii 20) into the LCD display
-;  buffer in order to prepare it for the building of a new display buffer.
-; This needs only to be done once at the start of the program. Thereafter the 
-;  display routine should maintain the buffer properly.
-
-CLR_LCD_BUF     LDX #CLEAR_LINE
-                LDY #TOP_LINE
-                JSR STRCPY
-
-CLB_SECOND      LDX #CLEAR_LINE
-                LDY #BOT_LINE
-                JSR STRCPY
-
-CLB_EXIT        RTS
 
 ;---------------------------------------------------------------------------
 ;               Calibrate Sensors
@@ -5957,6 +5859,873 @@ CAL_TOP_TXT     FCC  'STAGE:0 A:00 B:00   '   ; 20 chars
                 FCB  NULL
 CAL_BOT_TXT     FCC  'C:00 D:00 L:00 H:00 '   ; 20 chars
                 FCB  NULL
+
+
+
+
+
+
+;---------------------------------------------------------------------------
+;               Main Loop                          
+;   Each main loop Executes:                    
+;     - Sensor Input                            
+;     - Dispatcher & State Logic                
+;     - Display                                 
+
+MAIN_LOOP:
+                JSR   SENSOR_ROUTINE            
+                JSR   DISPATCHER          ; Run through all routines           
+                JSR   UPDATE_DISPLAY      ;  then loop
+                BRA   MAIN_LOOP                  
+                 
+;---------------------------------------------------------------------------
+;               State Dispatcher                      
+;   The Dispatcher does a case CMD to           
+;   decide which state routine to execute       
+;   per main loop cycle                         
+
+DISPATCHER      LDAA    CURRENT_STATE
+
+                CMPA    #RUN                    ; If State=RUN,
+                BNE     NOT_RUN                 ;
+                JSR     RUN_STATE               ;  then call the STOP routine
+                JMP     DISPATCHER_EXIT         ;  and exit
+          
+NOT_RUN         CMPA    #STOP                   ; If State=STOP,
+                BNE     NOT_STOP                ;  
+                JSR     STOP_STATE              ;  then call the STOP routine
+                JMP     DISPATCHER_EXIT         ;  and exit
+                
+NOT_STOP        CMPA    #IDLE                   ; If State=IDLE,
+                BNE     NOT_IDLE                ;
+                JSR     IDLE_STATE              ;  then call the IDLE routine
+                JMP     DISPATCHER_EXIT         ;  and exit
+
+NOT_IDLE:      ;Error Message                
+                LDAA    #$C0
+                JSR     cmd2LCD
+                LDX     #err_msg_dispatch
+                JSR     putsLCD
+                SWI     ; Else state is undefined so stop
+DISPATCHER_EXIT RTS     ;
+
+;---------------------------------------------------------------------------
+;               Stop State Routine                   
+;   The Stop State waits for the Front Bumper   
+;   to be pressed to change states to IDLE      
+
+STOP_STATE      BRSET   PORTAD0,$04,NO_STOP     ; If FWD_BUMP
+                JSR     INIT_IDLE               ;  Initialize the IDLE state
+                MOVB    #IDLE,CURRENT_STATE     ;  and go into the IDLE state
+                BRA     STOP_EXIT
+                
+NO_STOP         NOP     ; Else
+STOP_EXIT       RTS     ;  return to the dispatcher
+
+;---------------------------------------------------------------------------
+;               Idle State Routine                    
+;   The Idle State waits for the Front Bumper   
+;   to be unpressed to change states to RUN     
+
+IDLE_STATE      BRCLR   PORTAD0,$04,NO_IDLE     ; If /FWD_BUMP
+                JSR     INIT_RUN                ;  Initialize the RUN state
+                MOVB    #RUN,CURRENT_STATE      ;  and go into the RUN state
+                BRA     IDLE_EXIT
+                
+NO_IDLE         NOP     ; Else
+IDLE_EXIT       RTS     ;  return to the dispatcher  
+
+;---------------------------------------------------------------------------
+;               Run State Routine                                          
+;   The Run State executes the main logic of the EEBOT.              
+;   It first checks the Bumpers to determine if the bot has hit a    
+;   wall or is told to stop.                                         
+;                                                                    
+;   It then reads the photoresistors for the pathfinding logic.          
+;   The PR logic operates off of 3 Primary Clauses:                  
+;                                                                    
+;     1) Photoresitor C reads 0, bot is off track                    
+;     2) Photoresitor A reads 0 (C=1), bot is on track, but          
+;         the bot cannot go straight forward                         
+;     3) Photoresistor A and C read 1, bot is on track, and          
+;         may continue forwards, or may make a turn at a junction    
+;                                                                    
+;     * Clause 1 works for the bot trying to find the track again.   
+;     * Clause 2 works for the bot on T junctions, L junctions,      
+;         S paths, or dead ends.                                                              
+;     * Clause 3 works for the bot on T junctions or straight lines. 
+
+RUN_STATE:
+
+;               Bumper Logic                
+BUMPER_LOGIC    BRCLR   PORTAD0,$08,INIT_STOP       ; If REAR_BUMP, Branch to STOP  
+                BRCLR   PORTAD0,$04,TURN_180_START  ; If FWD_BUMP, Branch to TURN_180
+
+;               Photresistor Logic
+;               Case C=0    | Off Track
+                LDAA    PR_C                    ; If C=0, Off Track,
+                BNE     C_NOT_ZERO              ;  check other sensors
+                
+                LDAA    PR_A                    ; If A=1,
+                BNE     FWD_START               ;  FWD to rejoin track
+
+                LDAA    PR_D                    ; If D=1 or B=1,
+                BNE     RIGHT_TURN_START        ;  Right or Left to rejoin track      
+                LDAA    PR_B                     
+                BNE     LEFT_TURN_START         
+                
+                LDAA    PR_EF                   ; If EF=1 or -1,
+                CMPA    #1                      ;  Right or Left to rejoin track
+                BEQ     RIGHT_TURN_START        
+                LDAA    PR_EF                   
+                BMI     LEFT_TURN_START         
+                
+                BRA     REV_START               ; Else reverse <--------------------------- SUBJECT TO CHANGE
+                                                                        
+;               Case A=0,C=1 | T,L-Junc, S turn, or dead end                
+C_NOT_ZERO      LDAA    PR_A                    ; If A=0, At junction or S turn
+                BNE     A_NOT_ZERO              ;  Must turn left, right, or 180
+                
+                LDAA    PR_D                    ; If D=1 or B=1,
+                BNE     RIGHT_TURN_START        ;  Right or Left on T or L junctions
+                LDAA    PR_B                    
+                BNE     LEFT_TURN_START         
+               
+                LDAA    PR_EF                   ; If EF=1 or -1,
+                CMPA    #1                      ;  S_Right or S_Left on S paths
+                BEQ     S_RIGHT_TURN_START      ;  or to straighten out  
+                LDAA    PR_EF                   
+                BMI     S_LEFT_TURN_START
+                
+                BRA     TURN_180_START          ; Else dead end
+                                                        
+;               CASE A=1,C=1 | T-Junc or FWD    
+A_NOT_ZERO      LDAA    PR_D                    ; If D=1,
+                BNE     RIGHT_TURN_START        ;  Right turn on T junction
+                
+                BRA     FWD_START               ; Else FWD (even on left T junction)
+                
+;               Error Message                
+                LDAA    #$C0
+                JSR     cmd2LCD
+                LDX     #err_msg_run_state
+                JSR     putsLCD
+                SWI     ; Error, A and C are neither 1 nor 0
+                
+;---------------------------------------------------------------------------
+;               State Initializations
+
+INIT_STOP       ; Turn off the drive motors
+                JSR     starOff
+                JSR     portOff
+                RTS
+
+
+INIT_IDLE       ; Change state to Idle (No actual changes from stop)
+                NOP
+                RTS
+
+
+INIT_RUN        ; Turn on Motors (FWD)
+                JSR     starFWD
+                JSR     portFWD
+                JSR     starOn
+                JSR     portOn
+                RTS        
+
+;---------------------------------------------------------------------------
+;                   Motor Controls (Temporary) <-------------------------------------------------------
+                
+FWD_START           BRA     INIT_RUN          ; SR just turns on motors in FWD
+                    LDY     #2000             ; Go FWD for 100ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT   
+                
+REV_START           JSR     starREV           
+                    JSR     portREV
+                    LDY     #2000             ; Go REV for 100ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT
+                
+LEFT_TURN_START     JSR     starREV
+                    JSR     portFWD
+                    LDY     #10000            ; Turn Left for 500ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT     
+                
+RIGHT_TURN_START    JSR     starFWD
+                    JSR     portREV           
+                    LDY     #10000            ; Turn Right for 500ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT      
+                
+TURN_180_START      JSR     starREV
+                    JSR     portREV
+                    LDY     #5000             ; REV for 250ms
+                    JSR     del_50us          ;     "
+                    JSR     portFWD
+                    LDY     #20000            ; Turn Right for 1s
+                    JSR     del_50us
+                    JMP     DISPATCHER_EXIT
+                  
+S_LEFT_TURN_START   JSR     starREV
+                    JSR     portFWD
+                    LDY     #2000            ; Turn Left for 100ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT     
+                
+S_RIGHT_TURN_START  JSR     starFWD
+                    JSR     portREV           
+                    LDY     #2000            ; Turn Right for 100ms
+                    JSR     del_50us          ;     "
+                    JMP     DISPATCHER_EXIT                   
+                
+
+;---------------------------------------------------------------------------
+;               FILLER NAMES TO TEST IF CODE COMPILES
+
+UPDATE_DISPLAY
+SENSOR_ROUTINE
+
+                
+                
+;---------------------------------------------------------------------------
+;               Subroutine Libraries                                        
+
+                INCLUDE 'LCD_CTRL.asm'
+;*****************************************************************
+; *              10/9/2026 - Julian Reyes - Coe528               *
+; *             28/11/2026 - Edited by Karl Heaysman             *
+;*****************************************************************
+
+
+; Subroutines.
+
+
+; RS - Register Select
+    ; Defines if we write to IR or DR (on or off to select)
+; IR - Instruction Register
+    ; Stores Instruction Code (i.e. Display clear, cursor shift, etc.)
+; DR - Data Register
+    ; Stores data for read operation to the display.
+
+
+; NOTE: The following below is required to be in definitions
+; You could also include "LCD_def.inc"
+;-----------------------------------------------------------
+;LCD_DAT     EQU   PORTB       ; LCDdataport,bits-PB7,...,PB0
+;LCD_CNTR    EQU   PTJ         ; LCDcontrolport,bits-PJ7(E),PJ6(RS)
+;LCD_E       EQU   $80         ; LCDE-signalpin
+;LCD_RS      EQU   $40         ; LCDRS-signal pin  
+;-----------------------------------------------------------
+
+
+
+;*****************************************************************
+;* Initalization of the LCD: 4-bit data width, 2-line display,   *                                                             
+;* turn on display, cursor and blinking off. Shift cursor right. *                                                             
+;*****************************************************************
+
+;---------------------------------------------------------------------------
+;     Routines to control the Liquid Crystal Display
+
+;---------------------------------------------------------------------------
+;               Initialize the LCD
+
+initLCD         BSET DDRB,$FF          ; Make PORTB an output (DDRB @ $0003)
+                BSET DDRJ,$C0          ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A) 
+                LDY  #2000             ; Wait 100 ms for LCD to be ready
+                JSR  del_50us          ;       "
+                LDAA #INTERFACE        ; Set 8-bit data, 2-line display, 5x8 font
+                JSR  cmd2LCD           ;       "
+                LDAA #CURSOR_OFF       ; Display on, cursor off, blinking off
+                JSR  cmd2LCD           ;       "
+                LDAA #SHIFT_OFF        ; Move cursor right (address increments, no char. shift)
+                JSR  cmd2LCD           ;       "
+                LDAA #CLEAR_HOME       ; Clear the display and home the cursor
+                JSR  cmd2LCD           ;       "
+                LDY  #40               ; Wait 2 ms until "clear display" command is complete
+                JSR  del_50us          ;       "
+                RTS               
+
+           
+            
+
+;---------------------------------------------------------------------------
+;               Clear display and home cursor                                     * 
+
+clrLCD      ldaa  #$01                ; Clear Cursor and return to home position
+            jsr   cmd2LCD
+            ldy   #50                 ; Wait until command is complete
+            jsr   del_50us
+            rts
+
+
+
+
+
+
+;---------------------------------------------------------------------------
+;               Send a command in accumulator A to the LCD
+
+cmd2LCD         BCLR LCD_CNTR,LCD_RS   ; Select the LCD Instruction register
+                JSR  dataMov           ; Send data to IR or DR of the LCD
+                RTS   	      
+
+;---------------------------------------------------------------------------
+;               Send a character in accumulator in A to LCD
+
+putcLCD	        BSET LCD_CNTR,LCD_RS   ; select the LCD Data register
+                JSR  dataMov           ; send data to IR or DR of the LCD
+                RTS
+                
+;---------------------------------------------------------------------------
+;               Send a NULL-terminated string pointed to by X
+
+putsLCD	        LDAA 1,X+              ; get one character from the string
+                BEQ  donePS	           ; reach NULL character?
+                JSR  putcLCD
+                BRA  putsLCD
+donePS          RTS
+
+;---------------------------------------------------------------------------
+;               Send data to the LCD IR or DR depending on the RS signal
+
+dataMov         BSET LCD_CNTR,LCD_E    ; pull the LCD E-sigal high
+                STAA LCD_DAT           ; send the 8 bits of data to LCD
+                NOP
+                NOP
+                NOP
+                BCLR LCD_CNTR,LCD_E    ; pull the E signal low to complete the write operation
+	      
+                LDY	 #1    	           ; adding this delay will complete the internal
+                JSR	 del_50us          ; operation for most instructions
+                RTS    
+
+;---------------------------------------------------------------------------
+;               Position the Cursor
+
+; This routine positions the display cursor in preparation for the writing
+;  of a character or string.
+; For a 20x2 display:
+; The first line of the display runs from 0 .. 19.
+; The second line runs from 64 .. 83.
+ 
+; The control instruction to position the cursor has the format
+;            1aaaaaaa
+; where aaaaaaa is a 7 bit address.
+
+; Passed:   7 bit cursor Address in ACCA
+; Returns:  Nothing
+; Side Effects: None
+
+LCD_POS_CRSR    ORAA #%10000000        ; Set the high bit of the control word
+                JSR  cmd2LCD           ;  and set the cursor address    
+                RTS 
+
+;---------------------------------------------------------------------------
+;               50 Microsecond Delay
+
+del_50us        PSHX                   ; (2 E-clk) Protect the X register 
+eloop           LDX #300               ; (2 E-clk) Initialize the inner loop counter
+iloop           NOP                    ; (1 E-clk) No operation
+                DBNE  X,iloop          ; (3 E-clk) If the inner cntr not 0, loop again
+                DBNE  Y,eloop          ; (3 E-clk) If the outer cntr not 0, loop again
+                PULX                   ; (3 E-clk) Restore the X register
+                RTS                    ; (5 E-clk) Else return
+                
+;---------------------------------------------------------------------------
+;               Binary to ASCII
+
+; Converts an 8 bit binary value in ACCA to the equivalent ASCII character 2
+;  character string in accumulator D
+; Uses a table-driven method rather than various tricks.
+
+; Passed: Binary value in ACCA
+; Returns: ASCII Character string in D
+; Side Fx: ACCB is destroyed
+
+HEX_TABLE       FCC '0123456789ABCDEF' ; Table for converting values
+
+BIN2ASC         PSHA                   ; Save a copy of the input number on the stack
+                TAB                    ;  and copy it into ACCB
+                ANDB #%00001111        ; Strip off the upper nibble of ACCB
+                CLRA                   ; D now contains 000n where n is the LSnibble
+                ADDD #HEX_TABLE        ; Set up for indexed load
+                XGDX                
+                LDAA 0,X               ; Get the LSnibble character
+
+                PULB                   ; Retrieve the input number into ACCB
+                PSHA                   ; and push the LSnibble character in its place
+                RORB                   ; Move the upper nibble of the input number
+                RORB                   ;  into the lower nibble position.
+                RORB
+                RORB 
+                ANDB #%00001111        ; Strip off the upper nibble
+                CLRA                   ; D now contains 000n where n is the MSnibble 
+                ADDD #HEX_TABLE        ; Set up for indexed load
+                XGDX                                                               
+                LDAA 0,X               ; Get the MSnibble character into ACCA
+                PULB                   ; Retrieve the LSnibble character into ACCB
+                RTS
+                
+;*******************************************************************
+;* Older 4-bit Binary to ASCII                                     *
+;*******************************************************************  
+
+; In essence, left HLF shifts the nibble data to the right, only 
+; giving us the lower half to work with. 
+
+; Since the LCD only needs a 4bit input, we don't need the other
+; half of Acc A. 
+
+; We have the shift command because inputs can sometimes be in 
+; the left side of the accumulator byte. (i.e. the keypad)
+
+
+
+
+
+leftHLF     LSRA                  ; Logical bit shift data to right
+            LSRA
+            LSRA
+            LSRA
+rightHLF    ANDA    #$0F          ; Mask top half of Accumulator
+            ADDA    #$30          ; Convert to Ascii
+            CMPA    #$39          ; Compare Acc A Against Value $39
+            BLE     out           ; Branch if less than or equal to $39
+            ; In other words, if it's a number, go to RTS label.
+            
+            ADDA    #$07          ; Convert Hex to A-F by adding to A
+out         RTS                   ; End.
+                INCLUDE 'ATD_CTRL.asm'
+;*****************************************************************
+; *               3/11/2026 - Julian Reyes - Coe528              *
+; *              28/11/2026 - Edited by Karl Heaysman            *    
+;*****************************************************************
+
+; --------------------------------------------------------------
+;       Subroutine Library for Analog to Digital control. 
+;
+; Note: Also Includes the following files. 
+;       bcdtoasc.asm
+;       b16todec.asm
+;
+; Required files for Main: 
+;                           LCD_def.inc
+;                           LCD_CTRL.asm
+; --------------------------------------------------------------
+
+
+;---------------------------------------------------------------------------
+;               Initialize the ADC
+
+initADC         MOVB #$80,ATDCTL2    ; Turn on ADC (ATDCTL2 @ $0082)
+                LDY  #1              ; Wait for 50 us for ADC to be ready
+                JSR  del_50us        ;    - " -
+                MOVB #$20,ATDCTL3    ; 4 conversions on channel AN1 (ATDCTL3 @ $0083)
+                MOVB #$97,ATDCTL4    ; 8-bit resolution, prescaler=48 (ATDCTL4 @ $0084)
+                BSET ATDDIEN,$0C     ; configure pins AN03,AN02 as digital inputs
+                RTS
+
+
+; b16todec.asm 
+
+INT2BCD  XGDX            ;Save the binary number into .X
+         LDAA #0         ;Clear the BCD_BUFFER
+         STAA TEN_THOUS
+         STAA THOUSANDS
+         STAA HUNDREDS
+         STAA TENS
+         STAA UNITS
+         STAA BCD_SPARE
+         STAA BCD_SPARE+1
+*
+         CPX #0          ;Check for a zero input
+         BEQ CON_EXIT    ;and if so, exit
+*
+         XGDX            ;Not zero, get the binary number back to .D as dividend
+         LDX #10         ;Setup 10 (Decimal!) as the divisor
+         IDIV            ;Divide: Quotient is now in .X, remainder in .D
+         ; ANDB #$0F       ;Clear high nibble of remainder
+         STAB UNITS      ;and store it.
+         CPX #0          ;If quotient is zero,
+         BEQ CON_EXIT    ;then exit
+*
+         XGDX            ;else swap first quotient back into .D
+         LDX #10         ;and setup for another divide by 10
+         IDIV
+         ;ANDB #$0F
+         STAB TENS
+         CPX #0
+         BEQ CON_EXIT
+*
+         XGDX           ;Swap quotient back into .D
+         LDX #10        ;and setup for another divide by 10
+         IDIV
+         ;ANDB #$0F
+         STAB HUNDREDS
+         CPX #0
+         BEQ CON_EXIT
+*
+         XGDX           ;Swap quotient back into .D
+         LDX #10        ;and setup for another divide by 10
+         IDIV
+         ;ANDB #$0F
+         STAB THOUSANDS
+         CPX #0
+         BEQ CON_EXIT
+*
+         XGDX           ;Swap quotient back into .D
+         LDX #10        ;and setup for another divide by 10
+         IDIV
+         ;ANDB #$0F
+         STAB TEN_THOUS
+*
+CON_EXIT RTS            ;We're done the conversion
+
+
+
+; bcdtoasc.asm
+
+
+BCD2ASC     LDAA #0
+            STAA NO_BLANK
+
+
+C_TTHOU     LDAA TEN_THOUS
+            ORAA NO_BLANK
+            BNE  NOT_BLANK1
+
+ISBLANK1    LDAA #' '
+            STAA TEN_THOUS
+            BRA C_THOU
+
+NOT_BLANK1  LDAA TEN_THOUS
+            ORAA #$30
+            STAA TEN_THOUS
+            LDAA #$1
+            STAA NO_BLANK
+*
+C_THOU      LDAA THOUSANDS
+            ORAA NO_BLANK
+            BNE NOT_BLANK2
+
+ISBLANK2    LDAA #' '
+            STAA THOUSANDS
+            BRA C_HUNS
+
+NOT_BLANK2  LDAA  THOUSANDS
+            ORAA  #$30
+            STAA  THOUSANDS
+            LDAA  #$1
+            STAA  NO_BLANK
+
+C_HUNS      LDAA  HUNDREDS ;Checkthehundredsdigitforblankness
+            ORAA  NO_BLANK ;If it�s blank and�no-blank�isstillzero
+            BNE   NOT_BLANK3
+
+ISBLANK3    LDAA  #' ' ;Hundreds digitisblank
+            STAA  HUNDREDS ;sostore aspace
+            BRA   C_TENS ;andcheck the tensdigit
+
+NOT_BLANK3  LDAA  HUNDREDS ;(similar to �ten_thousands�case)
+            ORAA  #$30
+            STAA  HUNDREDS
+            LDAA  #$1
+            STAA  NO_BLANK
+
+C_TENS      LDAA  TENS ;Checkthetensdigit forblankness
+            ORAA  NO_BLANK ;Ifit�sblankand�no-blank�isstillzero
+            BNE   NOT_BLANK4
+
+ISBLANK4    LDAA  #' ' ;Tensdigitisblank
+            STAA  TENS ;sostore aspace
+            BRA   C_UNITS ;andcheck the unitsdigit
+
+NOT_BLANK4  LDAA  TENS ;(similar to �ten_thousands�case)
+            ORAA  #$30
+            STAA  TENS
+
+C_UNITS     LDAA  UNITS ;Noblank checknecessary,converttoascii.
+            ORAA  #$30
+            STAA  UNITS
+
+            RTS ;We're done
+ 
+                INCLUDE 'Motor_CTRL.asm'
+;*****************************************************************
+; *              11/3/2026 - Julian Reyes - Coe528               *
+;*****************************************************************
+
+; --------------------------------------------------------------
+;           Subroutine Library for motor control. 
+; --------------------------------------------------------------
+
+
+
+initMotor   BSET DDRA,%00000011
+            BSET DDRT,%00110000
+            JSR  starOff
+            JSR  portOff
+            RTS
+
+
+allOff      BCLR PTT, %00110000
+            RTS
+
+allOn       BSET PTT,%00110000
+            RTS
+
+starOn      LDAA  PTT
+            ORAA  #%00100000
+            STAA  PTT
+            RTS
+
+starOff     LDAA  PTT
+            ANDA  #%11011111
+            STAA  PTT
+            RTS
+
+portOn      LDAA  PTT
+            ORAA  #%00010000
+            STAA  PTT 
+            RTS
+            
+portOff     LDAA  PTT
+            ANDA  #%11101111
+            STAA  PTT
+            RTS
+            
+
+starFWD     LDAA  PORTA
+            ANDA  #%11111101
+            STAA  PORTA
+            RTS
+            
+starREV     LDAA  PORTA
+            ORAA  #%00000010
+            STAA  PORTA
+            RTS 
+
+
+
+portFWD     LDAA  PORTA
+            ANDA  #%11111110
+            STAA  PORTA
+            RTS
+            
+portREV     LDAA  PORTA
+            ORAA  #%00000001
+            STAA  PORTA
+            RTS
+                INCLUDE 'Guider_CTRL.asm'
+; Library Created for Guider Demo in COE538
+
+
+;---------------------------------------------------------------------------
+;                'Read Guider' Demo Routine
+;
+; Reads the eebot guider sensors and displays the values
+;  on the Liquid Crystal Display.
+
+; Peter Hiscocks
+; Version 2
+
+; Modified from version 1 to support selection of the individual LED
+;  associated with a sensor, to reduce crosstalk from unselected sensor
+;  LEDs.
+; The guider hardware was modified with the addition of a 74HC138 decoder that
+;  drives the individual LEDs, so that only the LED associated with a given
+;  sensor is ON when that sensor is being read.
+; This requires that the software be modified to enable the decoder with bit PA5
+;  in PORTA.
+; The CdS cells are very slow in responding to changes in light, so a 20
+;  millisecond delay is inserted between selecting a particular sensor and
+;  reading its value.
+; Substantial improvement:
+;       Draws less battery current for longer life
+;       Creates less heat in the 5V logic regulator
+;       Much greater contrast between dark and light readings
+
+; Overview:
+; --------
+; This program is intended as a test routine for the guider sensors of the
+;  eebot robot and contains routines that will be useful in the robot
+;  guidance project.
+; The guider consists of four absolute brightness sensors and one
+;  differential brightness pair of sensors. They are arranged at the nose of
+;  the robot in the following pattern (viewed from above):
+
+;                         A
+;                      B  C  D
+;                        E-F
+
+; The sensors are cadmium sulphide (CdS) photoresistive cells, for which the
+;  resistance increases with decreasing light level. The absolute cells
+;  A,B,C and D are driven from a constant current source, and the voltage
+;  across the cell measured via the HCS12 A/D converter channel AN1. Thus
+;  the sensor reading increases as the sensor becomes darker (over a black
+;  line, for example).
+
+; The differential sensor E-F is a voltage divider with the two CdS cells E
+;  and F separated 0.75 inches, which is the width of electrical tape. It is
+;  intended to be used to track the edges of the electrical tape 'line' once
+;  the absolute cells have 'found' a black line. Cell E is at the top of the
+;  divider, so as the reading from this sensor increases, cell E is becoming
+;  lighter, ie, cell E is straying onto the white background.
+;  Simultaneously, cell F is becoming darker as it moves over the black
+;  tape, and its resistance is increasing, aiding the same effect. The
+;  differential action should ignore ambient light.
+
+; The program reads the sensor values, hopefully without disturbing any
+;  other settings on the robot. The values are displayed in hexadecimal on
+;  the LCD. On the LCD display, the pattern is as described in the routine
+;  'DISPLAY_SENSORS'.
+
+; The 4 absolute sensors should show readings equivalent to approximately 2
+;  volts when over a light surface and 4 volts when covered by a finger. The
+;  range from light background to black tape background is typically 1.5 volts
+;  over a light background to 2.4 volts over black tape.
+; We have yet to quantify the readings from the differential sensor E-F.
+
+; Using the program:
+; -----------------
+; Connect the eebot chassis to an HCS12 computer board as usual. Load
+;  'read-guider' profram into the microcomputer. Run the routine 'MAIN'. The
+;  display should show the five sensor readings. Placing a finger over
+;  one of the sensors to block its illumination should cause the reading to
+;  increase significantly. Be extremely careful not to bend the sensors or
+;  LED illuminators when doing this.
+
+; equates section
+
+; A/D Converter Equates (all these are done in the 9S12C32.inc file):
+;----------------------
+; ATDCTL2 EQU $0082 ; A/D Control Register 2
+;       7   6   5   4   3   2   1   0
+;      --- --- --- --- --- --- --- --- 
+;     |   |   |   |   |   |   |   |   | 
+;      --- --- --- --- --- --- --- --- 
+;       ^   ^   ^   ^   ^   ^   ^   ^
+;       |   |   |   |   |   |   |   |
+;       |
+;       +--------ADPU: 0 = A/D powered down
+;                      1 = A/D powered up
+;
+; ATDCTL3 EQU $0083 ; A/D Control Register 3
+;       7   6   5   4   3   2   1   0
+;      --- --- --- --- --- --- --- --- 
+;     |   |   |   |   |   |   |   |   | 
+;      --- --- --- --- --- --- --- --- 
+;       ^   ^   ^   ^   ^   ^   ^   ^
+;       |   |   |   |   |   |   |   |
+;           |   |   |   |   
+;           +---+---+---+--- Conversion Sequence Limit: 0001 = 1 conversion                
+;                                                       ...
+;                                                       0111 = 7 conversions
+;                                                       1xxx = 8 conversions
+;
+; ATDCTL4 EQU $0084 ; A/D Control Register 4
+;       7   6   5   4   3   2   1   0
+;      --- --- --- --- --- --- --- --- 
+;     |   |   |   |   |   |   |   |   | 
+;      --- --- --- --- --- --- --- --- 
+;       ^   ^   ^   ^   ^   ^   ^   ^
+;       |   |   |   |   |   |   |   |
+;       |           +---+---+---+---+-- ATD Clock Prescaler Bits: 00101 = :12                
+;       |                                                         01011 = :24 
+;       |                                                         10111 = :48
+;       |
+;       +--- SRES8: 0 = 10 bits
+;                   1 = 8  bits
+;
+; ATDCTL5 EQU $0085 ; A/D Control Register 5
+;       7   6   5   4   3   2   1   0
+;      --- --- --- --- --- --- --- --- 
+;     |   |   |   |   |   |   |   |   | 
+;      --- --- --- --- --- --- --- --- 
+;       ^   ^   ^   ^   ^   ^   ^   ^
+;       |   |   |   |   |   |   |   |
+;       |   |   |   |       +---+---+--- Channel Select                 
+;       |   |   |   |
+;       |   |   |   +-- MULT: 0 = Sample one channel
+;       |   |   |             1 = Sample several channels starting
+;       |   |   |                       with selected channel
+;       |   |   |
+;       |   |   +-- SCAN: 0 = Single conversion sequence per write to ADTCTL5
+;       |   |             1 = Continuous conversion sequences
+;       |   |
+;       |   +-- not used
+;       |
+;       +--- DJM: 0 = Left justified data in the result register
+;                 1 = Right justified data in the result register
+;
+; ATDSTAT0 EQU $0086 ; A/D Status Register 0
+;       7   6   5   4   3   2   1   0
+;      --- --- --- --- --- --- --- --- 
+;     |   |   |   |   |   |   |   |   | 
+;      --- --- --- --- --- --- --- --- 
+;       ^   ^   ^   ^   ^   ^   ^   ^
+;       |   |   |   |   |   |   |   |
+;       |
+;       +--------SCF: 0 = Conversion sequence not completed
+;                     1 = Conversion sequence has completed
+;
+; The A/D converter automatically puts the 4 results in these registers.
+; ATDDR0L  EQU $0091   ; A/D Result Register 0
+; ATDDR1L  EQU $0093   ; A/D Result Register 1
+; ATDDR2L  EQU $0095   ; A/D Result Register 2
+; ATDDR3L  EQU $0097   ; A/D Result Register 3
+
+; PORTA Register
+;--------------------------------
+; This register selects which sensor is routed to AN1 of the A/D converter
+;
+; PORTA EQU $0000 ; PORTA Register
+;       7   6   5   4   3   2   1   0
+;      --- --- --- --- --- --- --- ---
+;     |   |   |   |   |   |   |   |   |
+;      --- --- --- --- --- --- --- ---
+;       ^   ^   ^   ^   ^   ^   ^   ^
+;       |   |   |   |   |   |   |   |
+;       |   |   |   |   |   |   |   +--- Port Motor Direction (0 = FWD) 
+;       |   |   |   |   |   |   |
+;       |   |   |   |   |   |   +--- Starboard Motor Direction (0 = FWD)
+;       |   |   |   |   |   |
+;       |   |   |   +---+---+-- Sensor Select
+;       |   |   | 000  Sensor Line
+;       |   |   | 001  Sensor Bow
+;       |   |   | 010  Sensor Port
+;       |   |   | 011  Sensor Mid
+;       |   |   | 100  Sensor Starboard
+;       |   |   | 
+;       |   |   +-- Sensor LED enable (1 = ON)
+;       |   |
+;       +---+- not used                                           
+
+
+
+
+
+
+;---------------------------------------------------------------------------
+;               Clear LCD Buffer
+
+; This routine writes 'space' characters (ascii 20) into the LCD display
+;  buffer in order to prepare it for the building of a new display buffer.
+; This needs only to be done once at the start of the program. Thereafter the 
+;  display routine should maintain the buffer properly.
+
+CLR_LCD_BUF     LDX #CLEAR_LINE
+                LDY #TOP_LINE
+                JSR STRCPY
+
+CLB_SECOND      LDX #CLEAR_LINE
+                LDY #BOT_LINE
+                JSR STRCPY
+
+CLB_EXIT        RTS
 
 ;---------------------------------------------------------------------------
 ;               String Copy
@@ -6196,132 +6965,37 @@ DISPLAY_SENSORS LDAA SENSOR_BOW       ; Get the FRONT sensor value
 
                 RTS
 
+
+
 ;---------------------------------------------------------------------------
-;               Binary to ASCII
+;               Interrupt Service Routines                                  
 
-; Converts an 8 bit binary value in ACCA to the equivalent ASCII character 2
-;  character string in accumulator D
-; Uses a table-driven method rather than various tricks.
+TOF_ISR         INC     TOF_COUNTER     ; Increment the overflow counter
+                LDAA    #$80            ; Clear TOF flag
+                STAA    TFLG2
+                RTI                   
 
-; Passed: Binary value in ACCA
-; Returns: ASCII Character string in D
-; Side Fx: ACCB is destroyed
-
-HEX_TABLE       FCC '0123456789ABCDEF' ; Table for converting values
-
-BIN2ASC         PSHA                   ; Save a copy of the input number on the stack
-                TAB                    ;  and copy it into ACCB
-                ANDB #%00001111        ; Strip off the upper nibble of ACCB
-                CLRA                   ; D now contains 000n where n is the LSnibble
-                ADDD #HEX_TABLE        ; Set up for indexed load
-                XGDX                
-                LDAA 0,X               ; Get the LSnibble character
-
-                PULB                   ; Retrieve the input number into ACCB
-                PSHA                   ; and push the LSnibble character in its place
-                RORB                   ; Move the upper nibble of the input number
-                RORB                   ;  into the lower nibble position.
-                RORB
-                RORB 
-                ANDB #%00001111        ; Strip off the upper nibble
-                CLRA                   ; D now contains 000n where n is the MSnibble 
-                ADDD #HEX_TABLE        ; Set up for indexed load
-                XGDX                                                               
-                LDAA 0,X               ; Get the MSnibble character into ACCA
-                PULB                   ; Retrieve the LSnibble character into ACCB
+ENABLE_TOF      CLR     TOF_COUNTER     ; Clear TOF Counter
+                LDAA    #%10000100   
+                STAA    TSCR1           ; Enable TCNT by setting bit 7
+            
+                STAA    TFLG2           ; Clear the TOF flag by writing to bit 7
+                LDAA    #%10000100      ; Turn timer overflow interrupt on by setting bit 7
+                STAA    TSCR2           ;      in TSCR2 and select prescale factor equal to 16
+                CLI                     ; end by enabling Interrupts
                 RTS
+            
 
-;---------------------------------------------------------------------------
-;     Routines to control the Liquid Crystal Display
-
-;---------------------------------------------------------------------------
-;               Initialize the LCD
-
-openLCD         LDY  #2000             ; Wait 100 ms for LCD to be ready
-                JSR  del_50us          ;       "
-                LDAA #INTERFACE        ; Set 8-bit data, 2-line display, 5x8 font
-                JSR  cmd2LCD           ;       "
-                LDAA #CURSOR_OFF       ; Display on, cursor off, blinking off
-                JSR  cmd2LCD           ;       "
-                LDAA #SHIFT_OFF        ; Move cursor right (address increments, no char. shift)
-                JSR  cmd2LCD           ;       "
-                LDAA #CLEAR_HOME       ; Clear the display and home the cursor
-                JSR  cmd2LCD           ;       "
-                LDY  #40               ; Wait 2 ms until "clear display" command is complete
-                JSR  del_50us          ;       "
-                RTS               
-
-;---------------------------------------------------------------------------
-;               Send a command in accumulator A to the LCD
-
-cmd2LCD         BCLR LCD_CNTR,LCD_RS   ; Select the LCD Instruction register
-                JSR  dataMov           ; Send data to IR or DR of the LCD
-                RTS   	      
-
-;---------------------------------------------------------------------------
-;               Send a character in accumulator in A to LCD
-
-putcLCD	        BSET LCD_CNTR,LCD_RS   ; select the LCD Data register
-                JSR  dataMov           ; send data to IR or DR of the LCD
+DISABLE_TOF     SEI                     ; Begin by disabling Interrupts
+                LDAA    #%00000100      ; Turn timer overflow interrupt off by clearing bit 7
+                STAA    TSCR2           ;      in TSCR2 and leave prescale factor at 16
                 RTS
-                
-;---------------------------------------------------------------------------
-;               Send a NULL-terminated string pointed to by X
-
-putsLCD	        LDAA 1,X+              ; get one character from the string
-                BEQ  donePS	           ; reach NULL character?
-                JSR  putcLCD
-                BRA  putsLCD
-donePS          RTS
-
-;---------------------------------------------------------------------------
-;               Send data to the LCD IR or DR depending on the RS signal
-
-dataMov         BSET LCD_CNTR,LCD_E    ; pull the LCD E-sigal high
-                STAA LCD_DAT           ; send the 8 bits of data to LCD
-                NOP
-                NOP
-                NOP
-                BCLR LCD_CNTR,LCD_E    ; pull the E signal low to complete the write operation
-	      
-                LDY	 #1    	           ; adding this delay will complete the internal
-                JSR	 del_50us          ; operation for most instructions
-                RTS    
-
-;---------------------------------------------------------------------------
-;               Position the Cursor
-
-; This routine positions the display cursor in preparation for the writing
-;  of a character or string.
-; For a 20x2 display:
-; The first line of the display runs from 0 .. 19.
-; The second line runs from 64 .. 83.
- 
-; The control instruction to position the cursor has the format
-;            1aaaaaaa
-; where aaaaaaa is a 7 bit address.
-
-; Passed:   7 bit cursor Address in ACCA
-; Returns:  Nothing
-; Side Effects: None
-
-LCD_POS_CRSR    ORAA #%10000000        ; Set the high bit of the control word
-                JSR  cmd2LCD           ;  and set the cursor address    
-                RTS 
-
-;---------------------------------------------------------------------------
-;               50 Microsecond Delay
-
-del_50us        PSHX                   ; (2 E-clk) Protect the X register 
-eloop           LDX #300               ; (2 E-clk) Initialize the inner loop counter
-iloop           NOP                    ; (1 E-clk) No operation
-                DBNE  X,iloop          ; (3 E-clk) If the inner cntr not 0, loop again
-                DBNE  Y,eloop          ; (3 E-clk) If the outer cntr not 0, loop again
-                PULX                   ; (3 E-clk) Restore the X register
-                RTS                    ; (5 E-clk) Else return
 
 ;---------------------------------------------------------------------------
 ;               Interrupt Vectors
 
                 ORG   $FFFE
                 DC.W  Entry            ; Reset Vector
+                
+                ORG   $FFDE            
+                DC.W  TOF_ISR
