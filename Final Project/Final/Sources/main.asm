@@ -667,8 +667,17 @@ S_RIGHT_TURN_START  JSR     starFWD
 ;               FILLER NAMES TO TEST IF CODE COMPILES
 
 UPDATE_DISPLAY
-SENSOR_ROUTINE
+; UPDATE_DISPLAY MUST:
+;   - blink an alive indicator (flip bit)
+;   - readout battery voltage
+;   - current state (For now just STOP, IDLE, RUN)
+;   - Photoresistor readings (can be the avg or current reading, whichever is more convenient)
 
+
+SENSOR_ROUTINE
+; Read Photoresistors
+; average values
+; convert from bytes to 1,0 for A-D, 1,0,-1 for EF
                 
                 
 ;---------------------------------------------------------------------------
