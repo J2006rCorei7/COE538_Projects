@@ -267,7 +267,9 @@ RELEASE         BRCLR PORTAD0, $04, RELEASE   ; Wait for bumper release
                 
 
 ; Record ALL WHITE values temporarily in threshold RAM registers
-FIRST_BUMP      JSR READ_SENSORS
+FIRST_BUMP      JSR G_LEDS_ON        ; Enable the guider LEDs
+                JSR READ_SENSORS     ; Read the 5 guider sensors
+                JSR G_LEDS_OFF       ; Disable the guider LEDs
                 MOVB SENSOR_BOW, THRESHOLD_A
                 MOVB SENSOR_PORT, THRESHOLD_B
                 MOVB SENSOR_MID, THRESHOLD_C
@@ -277,7 +279,9 @@ FIRST_BUMP      JSR READ_SENSORS
 ; Add ALL BLACK values to ALL WHITE values temporarily stored in RAM registers
 ; divide by 2 to get the average (Logical Shift Right once) 
 ; [CAN TURN THIS INTO A LOOP LATER]               
-SECOND_BUMP     JSR READ_SENSORS
+SECOND_BUMP     JSR G_LEDS_ON        ; Enable the guider LEDs
+                JSR READ_SENSORS     ; Read the 5 guider sensors
+                JSR G_LEDS_OFF 
 
                 LDAB SENSOR_BOW
                 CLRA 
@@ -312,7 +316,9 @@ SECOND_BUMP     JSR READ_SENSORS
 ; by 1.33 to get minimum threshold. 
 ; First multiply measurement by 133, truncate, then divide by 100, 
 ; to avoid floating point calculations                               
-THIRD_BUMP      JSR READ_SENSORS
+THIRD_BUMP      JSR G_LEDS_ON        ; Enable the guider LEDs
+                JSR READ_SENSORS     ; Read the 5 guider sensors
+                JSR G_LEDS_OFF       ; Disable the guider LEDs
  
                 LDAB SENSOR_LINE
                 CLRA
@@ -328,7 +334,9 @@ THIRD_BUMP      JSR READ_SENSORS
 ; by 0.67 to get maximum threshold. 
 ; First multiply measurement by 67, truncate, then divide by 100, 
 ; to avoid floating point calculations               
-FOURTH_BUMP     JSR READ_SENSORS
+FOURTH_BUMP     JSR G_LEDS_ON        ; Enable the guider LEDs
+                JSR READ_SENSORS     ; Read the 5 guider sensors
+                JSR G_LEDS_OFF       ; Disable the guider LEDs
  
                 LDAB SENSOR_LINE
                 CLRA
