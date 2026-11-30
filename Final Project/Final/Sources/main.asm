@@ -199,6 +199,8 @@ MAIN            JSR G_LEDS_ON        ; Enable the guider LEDs
 
 INIT            BCLR DDRAD,$FF       ; Make PORTAD an input (DDRAD @ $0272)
                 BSET DDRA,$FF        ; Make PORTA an output (DDRA @ $0002)
+                BSET DDRB,$FF        ; Make PORTB an output (DDRB @ $0003)
+                BSET DDRJ,$C0        ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A) 
                 RTS
 
 
