@@ -173,35 +173,19 @@ _Startup:
                 LDS #$4000           ; Initialize the stack pointer
                 CLI                  ; Enable interrupts
                 
-                JSR INIT             ; Initialize ports
+                BCLR DDRAD,$FF       ; Make PORTAD an input (DDRAD @ $0272)
+                BSET DDRA,$FF        ; Make PORTA an output (DDRA @ $0002)
+                BSET DDRB,$FF        ; Make PORTB an output (DDRB @ $0003)
+                BSET DDRJ,$C0        ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A) 
+                
                 JSR initADC          ; Initialize the ATD
                 JSR initLCD          ; Initialize the LCD
                 JSR CLR_LCD_BUF      ; Write 'space' characters to the LCD buffer
                 JSR CALIBRATE        ; Calibrate sensor thresholds
-
-;---------------------------------------------------------------------------
-;               Display Sensors      <----------------------------------------------------------- REMOVE LATER
-
-;MAIN            JSR G_LEDS_ON        ; Enable the guider LEDs
-;                JSR READ_SENSORS     ; Read the 5 guider sensors
-;                JSR G_LEDS_OFF       ; Disable the guider LEDs
-;                JSR DISPLAY_SENSORS  ; and write them to the LCD
-;                LDY #6000            ; 300 ms delay to avoid
-;                JSR del_50us         ;  display artifacts
-;                BRA MAIN             ; Loop forever
+                
 
 
 
-; subrotine section
-
-;---------------------------------------------------------------------------
-;               Initialize ports
-
-INIT            BCLR DDRAD,$FF       ; Make PORTAD an input (DDRAD @ $0272)
-                BSET DDRA,$FF        ; Make PORTA an output (DDRA @ $0002)
-                BSET DDRB,$FF        ; Make PORTB an output (DDRB @ $0003)
-                BSET DDRJ,$C0        ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A) 
-                RTS
 
 
 
@@ -223,6 +207,9 @@ MAIN_LOOP:
 ;   The Dispatcher does a case CMD to           
 ;   decide which state routine to execute       
 ;   per main loop cycle                         
+
+
+
 
 DISPATCHER      LDAA    CURRENT_STATE
 
@@ -476,7 +463,7 @@ UPDATE_DISPLAY
                 JSR     DISPLAY_SENSORS  ; and write them to the LCD
                 RTS
 
-SENSOR_ROUTINE
+
 ; Read Photoresistors
 ; average values
 ; convert from bytes to 1,0 for A-D, 1,0,-1 for EF

@@ -6,7 +6,7 @@
 
 ;___________________________________________________________________________________
 ;                                     Notes:                                       |
-;                                                                                  |
+; USING EEBOT: 31651                                                               |
 ; RAM space: $3800 - $3FFF                                                         |
 ; ROM space: $8000 - $BFFF, $C000 - $FFFF                                          |
 ;                                                                                  |
@@ -5644,35 +5644,19 @@ _Startup:
                 LDS #$4000           ; Initialize the stack pointer
                 CLI                  ; Enable interrupts
                 
-                JSR INIT             ; Initialize ports
+                BCLR DDRAD,$FF       ; Make PORTAD an input (DDRAD @ $0272)
+                BSET DDRA,$FF        ; Make PORTA an output (DDRA @ $0002)
+                BSET DDRB,$FF        ; Make PORTB an output (DDRB @ $0003)
+                BSET DDRJ,$C0        ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A) 
+                
                 JSR initADC          ; Initialize the ATD
                 JSR initLCD          ; Initialize the LCD
                 JSR CLR_LCD_BUF      ; Write 'space' characters to the LCD buffer
                 JSR CALIBRATE        ; Calibrate sensor thresholds
-
-;---------------------------------------------------------------------------
-;               Display Sensors
-
-MAIN            JSR G_LEDS_ON        ; Enable the guider LEDs
-                JSR READ_SENSORS     ; Read the 5 guider sensors
-                JSR G_LEDS_OFF       ; Disable the guider LEDs
-                JSR DISPLAY_SENSORS  ; and write them to the LCD
-                LDY #6000            ; 300 ms delay to avoid
-                JSR del_50us         ;  display artifacts
-                BRA MAIN             ; Loop forever
+                
 
 
 
-; subrotine section
-
-;---------------------------------------------------------------------------
-;               Initialize ports
-
-INIT            BCLR DDRAD,$FF       ; Make PORTAD an input (DDRAD @ $0272)
-                BSET DDRA,$FF        ; Make PORTA an output (DDRA @ $0002)
-                BSET DDRB,$FF        ; Make PORTB an output (DDRB @ $0003)
-                BSET DDRJ,$C0        ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A) 
-                RTS
 
 
 
@@ -5694,6 +5678,9 @@ MAIN_LOOP:
 ;   The Dispatcher does a case CMD to           
 ;   decide which state routine to execute       
 ;   per main loop cycle                         
+
+
+
 
 DISPATCHER      LDAA    CURRENT_STATE
 
@@ -5944,13 +5931,17 @@ UPDATE_DISPLAY
 ;   - readout battery voltage
 ;   - current state (For now just STOP, IDLE, RUN)
 ;   - Photoresistor readings (can be the avg or current reading, whichever is more convenient)
+                JSR DISPLAY_SENSORS  ; and write them to the LCD
+                RTS
 
 
-SENSOR_ROUTINE
 ; Read Photoresistors
 ; average values
 ; convert from bytes to 1,0 for A-D, 1,0,-1 for EF
-                
+SENSOR_ROUTINE  JSR G_LEDS_ON        ; Enable the guider LEDs
+                JSR READ_SENSORS     ; Read the 5 guider sensors
+                JSR G_LEDS_OFF       ; Disable the guider LEDs
+                RTS
                 
 ;---------------------------------------------------------------------------
 ;               Subroutine Libraries                                        
@@ -6897,9 +6888,7 @@ RELEASE         BRCLR PORTAD0, $04, RELEASE   ; Wait for bumper release
                 
 
 ; Record ALL WHITE values temporarily in threshold RAM registers
-FIRST_BUMP      JSR G_LEDS_ON        ; Enable the guider LEDs
-                JSR READ_SENSORS     ; Read the 5 guider sensors
-                JSR G_LEDS_OFF       ; Disable the guider LEDs
+FIRST_BUMP      JSR SENSOR_ROUTINE
                 MOVB SENSOR_BOW, THRESHOLD_A
                 MOVB SENSOR_PORT, THRESHOLD_B
                 MOVB SENSOR_MID, THRESHOLD_C
@@ -6909,9 +6898,7 @@ FIRST_BUMP      JSR G_LEDS_ON        ; Enable the guider LEDs
 ; Add ALL BLACK values to ALL WHITE values temporarily stored in RAM registers
 ; divide by 2 to get the average (Logical Shift Right once) 
 ; [CAN TURN THIS INTO A LOOP LATER]               
-SECOND_BUMP     JSR G_LEDS_ON        ; Enable the guider LEDs
-                JSR READ_SENSORS     ; Read the 5 guider sensors
-                JSR G_LEDS_OFF 
+SECOND_BUMP     JSR SENSOR_ROUTINE 
 
                 LDAB SENSOR_BOW
                 CLRA 
@@ -6946,9 +6933,8 @@ SECOND_BUMP     JSR G_LEDS_ON        ; Enable the guider LEDs
 ; by 1.33 to get minimum threshold. 
 ; First multiply measurement by 133, truncate, then divide by 100, 
 ; to avoid floating point calculations                               
-THIRD_BUMP      JSR G_LEDS_ON        ; Enable the guider LEDs
-                JSR READ_SENSORS     ; Read the 5 guider sensors
-                JSR G_LEDS_OFF       ; Disable the guider LEDs
+THIRD_BUMP      JSR SENSOR_ROUTINE
+            
  
                 LDAB SENSOR_LINE
                 CLRA
@@ -6964,9 +6950,7 @@ THIRD_BUMP      JSR G_LEDS_ON        ; Enable the guider LEDs
 ; by 0.67 to get maximum threshold. 
 ; First multiply measurement by 67, truncate, then divide by 100, 
 ; to avoid floating point calculations               
-FOURTH_BUMP     JSR G_LEDS_ON        ; Enable the guider LEDs
-                JSR READ_SENSORS     ; Read the 5 guider sensors
-                JSR G_LEDS_OFF       ; Disable the guider LEDs
+FOURTH_BUMP     JSR SENSOR_ROUTINE
  
                 LDAB SENSOR_LINE
                 CLRA
