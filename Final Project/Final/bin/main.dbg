@@ -5642,18 +5642,19 @@ err_msg_run_state   dc.b  "ERR: A&C != 1or0",0
 
 Entry:
 _Startup:                       
-                LDS #$4000           ; Initialize the stack pointer
-                CLI                  ; Enable interrupts
+                LDS #$4000                ; Initialize the stack pointer
+                CLI                       ; Enable interrupts
                 
-                BCLR DDRAD,$FF       ; Make PORTAD an input (DDRAD @ $0272)
-                BSET DDRA,$FF        ; Make PORTA an output (DDRA @ $0002)
-                BSET DDRB,$FF        ; Make PORTB an output (DDRB @ $0003)
-                BSET DDRJ,$C0        ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A) 
+                BCLR  DDRAD,$FF           ; Make PORTAD an input (DDRAD @ $0272)
+                BSET  DDRA,$FF            ; Make PORTA an output (DDRA @ $0002)
+                BSET  DDRB,$FF            ; Make PORTB an output (DDRB @ $0003)
+                BSET  DDRJ,$C0            ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A) 
                 
-                JSR initADC          ; Initialize the ATD
-                JSR initLCD          ; Initialize the LCD
-                JSR CLR_LCD_BUF      ; Write 'space' characters to the LCD buffer
-                JSR CALIBRATE        ; Calibrate sensor thresholds
+                JSR   initADC             ; Initialize the ATD
+                JSR   initLCD             ; Initialize the LCD
+                JSR   CLR_LCD_BUF         ; Write 'space' characters to the LCD buffer
+                JSR   CALIBRATE           ; Calibrate sensor thresholds
+                MOVB  #STOP,CURRENT_STATE ; Initialize State to STOP
                 
 
 
