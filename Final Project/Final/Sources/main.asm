@@ -154,6 +154,7 @@ T_LTURN         ds.b 1
 T_RTURN         ds.b 1
 
 ; messages
+msg_calibration     dc.b  "Waiting for Cal.",0
 err_msg_dispatch    dc.b  "ERR: UNDEF STATE",0
 err_msg_run_state   dc.b  "ERR: A&C != 1or0",0
 
@@ -463,14 +464,13 @@ UPDATE_DISPLAY
                 JSR     DISPLAY_SENSORS  ; and write them to the LCD
                 RTS
 
-
+SENSOR_ROUTINE
 ; Read Photoresistors
 ; average values
 ; convert from bytes to 1,0 for A-D, 1,0,-1 for EF
                 JSR     G_LEDS_ON        ; Enable the guider LEDs
                 JSR     READ_SENSORS     ;  Read the 5 guider sensors
                 JSR     G_LEDS_OFF       ;  Disable the guider LEDs
-                JSR     DISPLAY_SENSORS  ;  and write them to the LC
                 JSR     SENSE_TO_LOGIC   ; Turn the 8bit sensor values into TF variables
                 RTS
 
@@ -511,9 +511,9 @@ DONE_C          LDAA    SENSOR_STBD
 SET_ZERO_D      CLR     PR_D             ;  PR_D = 0
 
 DONE_D          LDAA    SENSOR_LINE
-                CMPA    THRESHOLD_EF_LOW
+                CMPA    THRES_EF_LOW
                 BLO     SET_NEG_EF       ; A < Threshold_Low, PR_EF = -1
-                CMPA    THRESHOLD_EF_HIGH
+                CMPA    THRES_EF_HIGH
                 BHI     SET_POS_EF       ; A > Threshold_High, PR_EF = 1
                 CLR     PR_EF            ; Else PR_EF = 0
                 BRA     DONE_EF

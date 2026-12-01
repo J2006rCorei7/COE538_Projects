@@ -23,6 +23,11 @@
 CALIBRATE       CLR CALIBRATE_STAGE           ; Reset Calibration Stage to 0
                 JSR G_LEDS_ON                 ; Enable LEDs
                 
+                LDAA    #$C0
+                JSR     cmd2LCD
+                LDX     #msg_calibration
+                JSR     putsLCD
+                
 WAIT_BUMP       BRSET PORTAD0, $04, WAIT_BUMP ; Wait for Front Bumper Tap
                                               
                 LDAA CALIBRATE_STAGE          ; If equal to 0
