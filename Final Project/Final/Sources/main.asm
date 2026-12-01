@@ -177,8 +177,9 @@ _Startup:
                 BCLR  DDRAD,$FF           ; Make PORTAD an input (DDRAD @ $0272)
                 BSET  DDRA,$FF            ; Make PORTA an output (DDRA @ $0002)
                 BSET  DDRB,$FF            ; Make PORTB an output (DDRB @ $0003)
-                BSET  DDRJ,$C0            ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A) 
-                
+                BSET  DDRJ,$C0            ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A)
+                 
+                JSR   initMotor
                 JSR   initADC             ; Initialize the ATD
                 JSR   initLCD             ; Initialize the LCD
                 JSR   CLR_LCD_BUF         ; Write 'space' characters to the LCD buffer
@@ -388,8 +389,7 @@ LOGIC_EXIT      RTS;
 ;               State Initializations
 
 INIT_STOP       ; Turn off the drive motors
-                JSR     starOff
-                JSR     portOff
+                JSR     allOff
                 RTS
 
 
@@ -401,8 +401,7 @@ INIT_IDLE       ; Change state to Idle (No actual changes from stop)
 INIT_RUN        ; Turn on Motors (FWD)
                 JSR     starFWD
                 JSR     portFWD
-                JSR     starOn
-                JSR     portOn
+                JSR     allOn
                 RTS        
 
 ;---------------------------------------------------------------------------
