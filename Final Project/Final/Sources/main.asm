@@ -335,7 +335,7 @@ CASE_C0_B0      LDAA    PR_EF
                 JMP     LOGIC_EXIT              ;  and exit
                         
 CASE_C0_EF_NOT1 LDAA    PR_EF
-                CMPA    #-1
+                CMPA    #$FF
                 BNE     CASE_C0_EF_0            ; If EF=-1       
                 JSR     LEFT_TURN_START         ;  Left to rejoin track
                 JMP     LOGIC_EXIT              ;  and exit       
