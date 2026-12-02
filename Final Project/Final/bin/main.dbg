@@ -5833,7 +5833,7 @@ CASE_C0_EF_NOT1     LDAA    PR_EF
                 
 CASE_C0_EF_0        LDAA    PR_EF                   ; If EF!=0
                     BNE     LOGIC_ERROR             ;  throw error
-                    JSR     S_RIGHT_TURN_START      ; Else reverse <--------------------------- SUBJECT TO CHANGE
+                    JSR     S_RIGHT_TURN_START      ; Else Right Turn <--------------------------- SUBJECT TO CHANGE
                     JMP     LOGIC_EXIT              ;  and exit
                                                                         
 ;               Case A=0,C=1 | T,L-Junc, S turn, or dead end                
@@ -5908,7 +5908,7 @@ INIT_RUN        ; Turn on Motors (FWD)
 ;---------------------------------------------------------------------------
 ;                   Motor Control Subroutines (Temporary) <-------------------------------------------------------
                 
-FWD_START           BRA     INIT_RUN          ; SR just turns on motors in FWD
+FWD_START           JSR     INIT_RUN          ; SR just turns on motors in FWD
                     MOVB    #FWD,MOTOR_STATE  ;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #1000             ; Go FWD for 50ms
@@ -5923,16 +5923,16 @@ REV_START           JSR     starREV
                     JSR     del_50us          ;     "
                     RTS
                 
-LEFT_TURN_START     JSR     starREV
-                    JSR     portFWD
+LEFT_TURN_START     JSR     starFWD
+                    JSR     portREV
                     MOVB    #LTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #10000            ; Turn Left for 500ms
                     JSR     del_50us          ;     "
                     RTS 
                 
-RIGHT_TURN_START    JSR     starFWD
-                    JSR     portREV           
+RIGHT_TURN_START    JSR     starREV
+                    JSR     portFWD           
                     MOVB    #RTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #10000            ; Turn Right for 500ms
@@ -5950,16 +5950,16 @@ TURN_180_START      JSR     starREV
                     JSR     del_50us
                     RTS
                   
-S_LEFT_TURN_START   JSR     starREV
-                    JSR     portFWD
+S_LEFT_TURN_START   JSR     starFWD
+                    JSR     portREV
                     MOVB    #LTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #1000             ; Turn Left for 50ms
                     JSR     del_50us          ;     "
                     RTS     
                 
-S_RIGHT_TURN_START  JSR     starFWD
-                    JSR     portREV           
+S_RIGHT_TURN_START  JSR     starREV
+                    JSR     portFWD           
                     MOVB    #RTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #1000             ; Turn Right for 50ms

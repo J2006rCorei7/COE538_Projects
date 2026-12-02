@@ -362,7 +362,7 @@ CASE_C0_EF_NOT1     LDAA    PR_EF
                 
 CASE_C0_EF_0        LDAA    PR_EF                   ; If EF!=0
                     BNE     LOGIC_ERROR             ;  throw error
-                    JSR     S_RIGHT_TURN_START      ; Else reverse <--------------------------- SUBJECT TO CHANGE
+                    JSR     S_RIGHT_TURN_START      ; Else Right Turn <--------------------------- SUBJECT TO CHANGE
                     JMP     LOGIC_EXIT              ;  and exit
                                                                         
 ;               Case A=0,C=1 | T,L-Junc, S turn, or dead end                
@@ -437,7 +437,7 @@ INIT_RUN        ; Turn on Motors (FWD)
 ;---------------------------------------------------------------------------
 ;                   Motor Control Subroutines (Temporary) <-------------------------------------------------------
                 
-FWD_START           BRA     INIT_RUN          ; SR just turns on motors in FWD
+FWD_START           JSR     INIT_RUN          ; SR just turns on motors in FWD
                     MOVB    #FWD,MOTOR_STATE  ;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #1000             ; Go FWD for 50ms
