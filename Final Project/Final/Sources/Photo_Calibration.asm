@@ -120,7 +120,7 @@ THIRD_BUMP      JSR SENSOR_ROUTINE
  
                 LDAB SENSOR_LINE
                 CLRA
-                LDY #133
+                LDY #140
                 EMUL
                 LDX #100
                 EDIV
