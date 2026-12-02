@@ -348,77 +348,27 @@ CURVE_LEFT          LDAA    PR_EF
                 
 ERR                 LDAA    PR_EF                   ; If EF!=0
                     BNE     LOGIC_ERROR             ;  throw error
-                    JMP     REV_START ;  and go into the STOP state
+                    JMP     REV_START               ; move back a bit       
                     ;JSR     S_RIGHT_TURN_START      ; Else Right Turn <------------------------------ SUBJECT TO CHANGE
                     JMP     LOGIC_EXIT              ;  and exit  
   
-  
-  
-                
-
-
+; On track logic for turning 
 
 
      
 ON_TRACK            LDAA    PR_A                    ; If A=0, At junction or S turn
                     BNE     A_NOT_ZERO              ;  Must turn left, right, or 180
                 
-                    LDAA    PR_D                    
-;                    BEQ     
+                    LDAA    PR_D                      
                     JSR     RIGHT_TURN_START        ;  Right on T or L junctions
                     JMP     LOGIC_EXIT              ;  and exit
 
-A_NOT_ZERO          BRA     FWD_START  
-                    JMP     LOGIC_EXIT 
-
-
-
+A_NOT_ZERO          LDAA    PR_D   
+                    BEQ     FWD_START               ;  if we not turning, then move     
+                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
+                    JMP     LOGIC_EXIT
 
                 
-;CASE_C0_A0          LDAA    PR_D                     
-;                    BEQ     CASE_C0_D0              ; If D=1,
-;                    JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
-;                    JMP     LOGIC_EXIT              ;  and exit
-;                                     
-;CASE_C0_D0          LDAA    PR_B                     
-;                    BEQ     CASE_C0_B0              ; If B=1,
-;                    JSR     S_LEFT_TURN_START       ;  Left to rejoin track
-;                    JMP     LOGIC_EXIT              ;  and exit
-;                
-;CASE_C0_B0          LDAA    PR_EF                     
-;                    CMPA    #1                        
-;                    BNE     CASE_C0_EF_NOT1         ; If EF=1,
-;                    JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
-;                    JMP     LOGIC_EXIT              ;  and exit
-;                        
-;CASE_C0_EF_NOT1     LDAA    PR_EF
-;                    CMPA    #$FF
-;                    BNE     CASE_C0_EF_0            ; If EF=-1       
-;                    JSR     S_LEFT_TURN_START       ;  Left to rejoin track
-;                    JMP     LOGIC_EXIT              ;  and exit       
-;                
-;CASE_C0_EF_0        LDAA    PR_EF                   ; If EF!=0
-;                    BNE     LOGIC_ERROR             ;  throw error
-;                    JSR     S_RIGHT_TURN_START      ; Else Right Turn <--------------------------- SUBJECT TO CHANGE
-;                    JMP     LOGIC_EXIT              ;  and exit
-;                                                                        
-
-;                
-;CASE_C1_D0          LDAA    PR_B
-;                    BEQ     CASE_C1_B0              ; If B=1                    
-;                    JSR     LEFT_TURN_START         ;  Left on T or L junctions
-;                    JMP     LOGIC_EXIT              ;  and exit
-;                
-;               
-
-;                                                        
-;;               CASE A=1,C=1 | T-Junc or FWD    
-
-;                
-;                    LDAA    PR_D                    ; If D=1,
-;                    BNE     RIGHT_TURN_START        ;  Right turn on T junction
-;                    BRA     FWD_START               ; Else FWD (even on left T junction)
-;                
 ;               Error Message                
 LOGIC_ERROR     LDAA    #$C0
                 JSR     cmd2LCD
@@ -477,7 +427,7 @@ RIGHT_TURN_START    JSR     starREV
                     JSR     portFWD           
                     MOVB    #RTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #2000             ; Turn Right for 100ms
+                    LDY     #4000             ; Turn Right for 100ms
                     JSR     del_50us          ;     "
                     RTS      
                 
