@@ -92,11 +92,14 @@ SENSOR_STBD     FCB $89
 
 SENSOR_NUM      RMB 1                ; The currently selected sensor
 
-TOP_LINE        RMB 20               ; Top line of display
-                FCB NULL       	     ;  terminated by null
-
+TOP_LINE        RMB 20               ; Bottom line of display
+                FCB NULL             ;  terminated by null
+                
 BOT_LINE        RMB 20               ; Bottom line of display
                 FCB NULL             ;  terminated by null
+                
+ASCII_LINE      FCC '00_00_00_00_00_'; ASCII for photoresistor readings
+                FCB NULL             ;  terminated by null                     
 
 CLEAR_LINE      FCC '                    '
                 FCB NULL             ;  terminated by null
@@ -139,6 +142,10 @@ STOP            EQU 0
 IDLE            EQU 1
 RUN             EQU 2
 
+tab             dc.b  "STP",0
+                dc.b  "IDL",0
+                dc.b  "RUN",0
+
 ; Driving Intervals
 FWD_INTERVAL    EQU 1   ; 5ms delay (at 23Hz)
 REV_INTERVAL    EQU 1   ; 5ms delay (at 23Hz)
@@ -155,6 +162,7 @@ T_RTURN         ds.b 1
 
 ; messages
 msg_calibration     dc.b  "Waiting for Cal.",0
+msg_battery         dc.b  "Bt ", 0
 err_msg_dispatch    dc.b  "ERR: UNDEF STATE",0
 err_msg_run_state   dc.b  "ERR: A&C != 1or0",0
 
@@ -171,13 +179,14 @@ err_msg_run_state   dc.b  "ERR: A&C != 1or0",0
 
 Entry:
 _Startup:                       
-                LDS #$4000                ; Initialize the stack pointer
+                LDS   #$4000              ; Initialize the stack pointer
                 CLI                       ; Enable interrupts
                 
                 BCLR  DDRAD,$FF           ; Make PORTAD an input (DDRAD @ $0272)
                 BSET  DDRA,$FF            ; Make PORTA an output (DDRA @ $0002)
                 BSET  DDRB,$FF            ; Make PORTB an output (DDRB @ $0003)
                 BSET  DDRJ,$C0            ; Make pins 7,6 of PTJ outputs (DDRJ @ $026A)
+                BSET  DDRT,$40            ; Make MPU Alive pin output (DDRT @ $0242)
                  
                 JSR   initMotor
                 JSR   initADC             ; Initialize the ATD
@@ -185,6 +194,11 @@ _Startup:
                 JSR   CLR_LCD_BUF         ; Write 'space' characters to the LCD buffer
                 JSR   CALIBRATE           ; Calibrate sensor thresholds
                 MOVB  #STOP,CURRENT_STATE ; Initialize State to STOP
+                
+                LDAA  #$80                ;
+                JSR   cmd2LCD             ; Display "Bt " for battery voltage
+                LDX   #msg_battery        ;  performing this out of main loop
+                JSR   putsLCD             ;  conserves E-Clk resources
                 
 
 
@@ -452,78 +466,18 @@ S_RIGHT_TURN_START  JSR     starFWD
                     RTS                   
                 
 
-;---------------------------------------------------------------------------
-;               FILLER NAMES TO TEST IF CODE COMPILES
 
-UPDATE_DISPLAY
-; UPDATE_DISPLAY MUST:
-;   - blink an alive indicator (flip bit)
-;   - readout battery voltage
-;   - current state (For now just STOP, IDLE, RUN)
-;   - Photoresistor readings (can be the avg or current reading, whichever is more convenient)
-                JSR     DISPLAY_SENSORS  ; and write them to the LCD
-                RTS
+;---------------------------------------------------------------------------
+;               Sensor Routine
 
 SENSOR_ROUTINE
-; Read Photoresistors
-; average values
-; convert from bytes to 1,0 for A-D, 1,0,-1 for EF
                 JSR     G_LEDS_ON        ; Enable the guider LEDs
                 JSR     READ_SENSORS     ;  Read the 5 guider sensors
                 JSR     G_LEDS_OFF       ;  Disable the guider LEDs
-                JSR     SENSE_TO_LOGIC   ; Turn the 8bit sensor values into TF variables
+                JSR     SENSE_TO_LOGIC   ; Turn the 8bit sensor values into boolean operators
                 RTS
 
-;---------------------------------------------------------------------------
-;               Sensor to Logic Subroutine
-;   Note: will only work if Sensor vals & Thresholds are unsigned
 
-SENSE_TO_LOGIC  LDAA    SENSOR_BOW
-                CMPA    THRESHOLD_A
-                BLO     SET_ZERO_A       ; If A>= Threshold,
-                LDAA    #1               ;  PR_A = 1
-                STAA    PR_A
-                BRA     DONE_A           ; Else
-SET_ZERO_A      CLR     PR_A             ;  PR_A = 0
-
-DONE_A          LDAA    SENSOR_PORT
-                CMPA    THRESHOLD_B
-                BLO     SET_ZERO_B       ; If B>= Threshold,
-                LDAA    #1               ;  PR_B = 1
-                STAA    PR_B
-                BRA     DONE_B           ; Else
-SET_ZERO_B      CLR     PR_B             ;  PR_B = 0
-
-DONE_B          LDAA    SENSOR_MID
-                CMPA    THRESHOLD_C
-                BLO    SET_ZERO_C        ; If C= Threshold,
-                LDAA    #1               ;  PR_C= 1
-                STAA    PR_C
-                BRA     DONE_C           ; Else
-SET_ZERO_C      CLR     PR_C             ;  PR_C= 0
-
-DONE_C          LDAA    SENSOR_STBD
-                CMPA    THRESHOLD_D
-                BLO    SET_ZERO_D        ; If D>= Threshold,
-                LDAA    #1               ;  PR_D = 1
-                STAA    PR_D
-                BRA     DONE_D           ; Else
-SET_ZERO_D      CLR     PR_D             ;  PR_D = 0
-
-DONE_D          LDAA    SENSOR_LINE
-                CMPA    THRES_EF_LOW
-                BLO     SET_NEG_EF       ; A < Threshold_Low, PR_EF = -1
-                CMPA    THRES_EF_HIGH
-                BHI     SET_POS_EF       ; A > Threshold_High, PR_EF = 1
-                CLR     PR_EF            ; Else PR_EF = 0
-                BRA     DONE_EF
-                
-SET_NEG_EF      LDAA    #$FF           
-                STAA    PR_EF
-                BRA     DONE_EF
-SET_POS_EF      LDAA    #1
-                STAA    PR_EF
-DONE_EF         RTS
                 
 ;---------------------------------------------------------------------------
 ;               Subroutine Libraries                                        
@@ -531,8 +485,10 @@ DONE_EF         RTS
                 INCLUDE 'LCD_CTRL.asm'
                 INCLUDE 'ATD_CTRL.asm'
                 INCLUDE 'Motor_CTRL.asm'
-                INCLUDE 'Guider_CTRL.asm'
                 INCLUDE 'Photo_Calibration.asm'
+                INCLUDE 'floor_read.asm'
+                INCLUDE 'Sensor2Logic.asm'
+                INCLUDE 'Update_Display.asm'
 
 ;---------------------------------------------------------------------------
 ;               Interrupt Service Routines                                  

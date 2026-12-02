@@ -13,63 +13,6 @@
 ;---------------------------------------------------------------------------
 
 
-;---------------------------------------------------------------------------
-;       Initalization Code
-;
-;       For the Program to run properly, the following initialization code must be executed
-;       before the main program is executed:
-;
-;; Liquid Crystal Display Equates
-;;-------------------------------
-;CLEAR_HOME      EQU $01              ; Clear the display and home the cursor
-;INTERFACE       EQU $38              ; 8 bit interface, two line display
-;CURSOR_OFF      EQU $0C              ; Display on, cursor off
-;SHIFT_OFF       EQU $06              ; Address increments, no character shift
-;LCD_SEC_LINE    EQU 64               ; Starting addr. of 2nd line of LCD (note decimal value!)
-
-;; LCD Addresses
-;LCD_CNTR        EQU PTJ              ; LCD Control Register: E = PJ7, RS = PJ6 
-;LCD_DAT         EQU PORTB            ; LCD Data Register: D7 = PB7, ... , D0 = PB0
-;LCD_E           EQU $80              ; LCD E-signal pin
-;LCD_RS          EQU $40              ; LCD RS-signal pin
-
-;; Other codes
-;NULL            EQU 00               ; The string 'null terminator'
-;CR              EQU $0D              ; 'Carriage Return' character
-;SPACE           EQU ' '              ; The 'space' character
-
-
-
-;; variable/data section
-
-;                ORG $3800
-;;---------------------------------------------------------------------------                
-;; Storage Registers (9S12C32 RAM space: $3800 ... $3FFF)
-
-;SENSOR_LINE     FCB $00              ; Storage for guider sensor readings
-;SENSOR_BOW      FCB $00              ; Initialized to test values
-;SENSOR_PORT     FCB $00
-;SENSOR_MID      FCB $00
-;SENSOR_STBD     FCB $00
-
-;SENSOR_NUM      RMB 1                ; The currently selected sensor
-
-;TOP_LINE        RMB 20               ; Top line of display
-;                FCB NULL       	     ;  terminated by null
-
-;BOT_LINE        RMB 20               ; Bottom line of display
-;                FCB NULL             ;  terminated by null
-
-;CLEAR_LINE      FCC '                    '
-;                FCB NULL             ;  terminated by null
-                
-;TEMP            RMB 1                ; Temporary location
-
-;---------------------------------------------------------------------------
-
-
-
-
 
 ;---------------------------------------------------------------------------
 ;               String Copy
@@ -94,7 +37,6 @@ STRCPY_EXIT     PULA                 ; Restore the registers
                 PULX
                 RTS     
                                 
-
 ;---------------------------------------------------------------------------
 ;               Clear LCD Buffer
 
@@ -112,10 +54,6 @@ CLB_SECOND      LDX #CLEAR_LINE
                 JSR STRCPY
 
 CLB_EXIT        RTS                            
-
-
-
-
                 
 ;---------------------------------------------------------------------------
 ;               Guider LEDs ON
@@ -130,7 +68,6 @@ CLB_EXIT        RTS
 G_LEDS_ON       BSET PORTA,%00100000 ; Set bit 5
                 RTS
 
-
 ;---------------------------------------------------------------------------
 ;               Guider LEDs OFF
 
@@ -143,9 +80,7 @@ G_LEDS_ON       BSET PORTA,%00100000 ; Set bit 5
 
 G_LEDS_OFF      BCLR PORTA,%00100000 ; Clear bit 5
                 RTS
-
-
-
+                
 ;---------------------------------------------------------------------------
 ;               Read Sensors
 ;
@@ -233,8 +168,6 @@ RS_MAIN_LOOP    LDAA SENSOR_NUM	     ; Select the correct sensor input
 
 RS_EXIT	        RTS
 
-
-
 ;---------------------------------------------------------------------------
 ;               Select Sensor
 
@@ -278,24 +211,64 @@ SELECT_SENSOR   PSHA                 ; Save the sensor number for the moment
                 STAA PORTA           ; Update the hardware
                 RTS
 
-
-
-
 ;---------------------------------------------------------------------------
-;     Routines to control the Liquid Crystal Display
+;               Display Sensor Readings
+; This routine has been repurposed from the original lab 7 functionality
 
-;---------------------------------------------------------------------------
-;               Initialize the LCD
+; Passed: Sensor values in RAM locations SENSOR_LINE through SENSOR_STBD.
+; Returns: Nothing
+; Side: Everything
 
-          
+; This routine writes the sensor values to only the 15 bottom left-most
+;  characters in order to conserve LCD space for other functionality
 
-;---------------------------------------------------------------------------
-;               50 Microsecond Delay
+;  The display looks like this:
+;   01234567890123456789
+;   ____________________
+;   FF_PP_MM_SS_LL______
 
-del_50us        PSHX                   ; (2 E-clk) Protect the X register 
-eloop           LDX #300               ; (2 E-clk) Initialize the inner loop counter
-iloop           NOP                    ; (1 E-clk) No operation
-                DBNE  X,iloop          ; (3 E-clk) If the inner cntr not 0, loop again
-                DBNE  Y,eloop          ; (3 E-clk) If the outer cntr not 0, loop again
-                PULX                   ; (3 E-clk) Restore the X register
-                RTS                    ; (5 E-clk) Else return                
+; Where FF is the front sensor, PP is port, MM is mid, SS is starboard and
+;  LL is the line sensor. 
+
+; The corresponding addresses in the LCD buffer are defined in the following
+;  equates (In all cases, the display position is the MSDigit).
+
+DP_FRONT_SENSOR EQU ASCII_LINE+0
+DP_PORT_SENSOR  EQU ASCII_LINE+3
+DP_MID_SENSOR   EQU ASCII_LINE+6
+DP_STBD_SENSOR  EQU ASCII_LINE+9
+DP_LINE_SENSOR  EQU ASCII_LINE+12
+
+
+DISPLAY_SENSORS LDAA SENSOR_BOW       ; Get the FRONT sensor value
+                JSR  BIN2ASC          ; Convert to ascii string in D
+                LDX  #DP_FRONT_SENSOR ; Point to the LCD buffer position
+                STD  0,X              ;  and write the 2 ascii digits there 
+
+                LDAA SENSOR_PORT      ; Repeat for the PORT value
+                JSR  BIN2ASC             
+                LDX  #DP_PORT_SENSOR   
+                STD  0,X
+
+                LDAA SENSOR_MID    	  ; Repeat for the MID value
+                JSR  BIN2ASC                                           
+                LDX  #DP_MID_SENSOR                                      
+                STD  0,X
+
+                LDAA SENSOR_STBD   	  ; Repeat for the STARBOARD value
+                JSR  BIN2ASC                                           
+                LDX  #DP_STBD_SENSOR                                      
+                STD  0,X
+
+                LDAA SENSOR_LINE   	  ; Repeat for the LINE value
+                JSR  BIN2ASC                                           
+                LDX  #DP_LINE_SENSOR                                      
+                STD  0,X
+
+                LDAA #$C0             ; Move cursor to bottom left corner 
+                JSR  cmd2LCD          ;       "
+
+                LDX  #ASCII_LINE        ; Copy the buffer bottom line to the LCD
+                JSR  putsLCD
+
+                RTS

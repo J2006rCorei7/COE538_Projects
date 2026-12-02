@@ -364,30 +364,19 @@ SELECT_SENSOR   PSHA                 ; Save the sensor number for the moment
 ;
 ;---------------------------------------------------------------------------
 ;               Display Sensor Readings
+; This routine has been repurposed from the original lab 7 functionality
 
 ; Passed: Sensor values in RAM locations SENSOR_LINE through SENSOR_STBD.
 ; Returns: Nothing
 ; Side: Everything
 
-; This routine writes the sensor values to the LCD. It uses the 'shadow
-;  buffer' approach. The display buffer is built by the display controller
-;  routine and then copied in its entirety to the actual LCD display.
-;  Although simpler approaches will work in this application, we take that
-;  approach to make the code more re-useable.
-; It's important that the display controller not write over other
-;  information on the display, so writing the display has to be centralized
-;  with a controller routine like this one.
-; In a more complex program with additional things to display on the LCD,
-;  this routine would be extended to read other variables and place
-;  them on the display. It might even read some 'display select' variable to
-;  determine what should be on the display.
+; This routine writes the sensor values to only the 15 bottom left-most
+;  characters in order to conserve LCD space for other functionality
 
-; For the purposes of this routine, we'll put the sensor values on the LCD
-;  in such a way that they (sort of) mimic the position of the sensors, so
-;  the display looks like this:
+;  The display looks like this:
 ;   01234567890123456789
-;   ___FF_______________
-;   PP_MM_SS_LL_________
+;   ____________________
+;   FF_PP_MM_SS_LL______
 
 ; Where FF is the front sensor, PP is port, MM is mid, SS is starboard and
 ;  LL is the line sensor. 
@@ -395,11 +384,12 @@ SELECT_SENSOR   PSHA                 ; Save the sensor number for the moment
 ; The corresponding addresses in the LCD buffer are defined in the following
 ;  equates (In all cases, the display position is the MSDigit).
 
-DP_FRONT_SENSOR EQU TOP_LINE+3
-DP_PORT_SENSOR  EQU BOT_LINE+0
-DP_MID_SENSOR   EQU BOT_LINE+3
-DP_STBD_SENSOR  EQU BOT_LINE+6
-DP_LINE_SENSOR  EQU BOT_LINE+9
+DP_FRONT_SENSOR EQU ASCII_LINE+0
+DP_PORT_SENSOR  EQU ASCII_LINE+3
+DP_MID_SENSOR   EQU ASCII_LINE+6
+DP_STBD_SENSOR  EQU ASCII_LINE+9
+DP_LINE_SENSOR  EQU ASCII_LINE+12
+
 
 DISPLAY_SENSORS LDAA SENSOR_BOW       ; Get the FRONT sensor value
                 JSR  BIN2ASC          ; Convert to ascii string in D
@@ -426,21 +416,10 @@ DISPLAY_SENSORS LDAA SENSOR_BOW       ; Get the FRONT sensor value
                 LDX  #DP_LINE_SENSOR                                      
                 STD  0,X
 
-                LDAA #CLEAR_HOME      ; Clear the display and home the cursor
+                LDAA #$C0             ; Move cursor to bottom left corner 
                 JSR  cmd2LCD          ;       "
 
-                LDY  #40              ; Wait 2 ms untill "clear display" command is complete
-                JSR  del_50us
-                
-                LDX  #TOP_LINE        ; Now copy the buffer top line to the LCD    
-                JSR  putsLCD
-    
-                LDAA #LCD_SEC_LINE    ; Position the LCD cursor on the second line
-                JSR  LCD_POS_CRSR
-    
-                LDX  #BOT_LINE        ; Copy the buffer bottom line to the LCD
+                LDX  #ASCII_LINE        ; Copy the buffer bottom line to the LCD
                 JSR  putsLCD
 
                 RTS
-
-
