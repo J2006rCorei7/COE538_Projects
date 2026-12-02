@@ -5795,84 +5795,101 @@ NO_REAR_BUMP    BRSET   PORTAD0,$04,NO_BUMPER   ; If FWD_BUMP,
                 JSR     TURN_180_START          ;  turn 180 degrees
                 JMP     LOGIC_EXIT              ;  and exit
 
+
+
+
 ;               Photresistor Logic
 ;               Case C=0    | Off Track
-NO_BUMPER       LDAA    PR_C                    ; If C=0, Off Track,
-                BNE     C_NOT_ZERO              ;  check other sensors
-                
-                LDAA    PR_A                     
-                BEQ     CASE_C0_A0              ; If A=1, 
-                JSR     FWD_START               ;  FWD to rejoin track
-                JMP     LOGIC_EXIT              ;  and exit
-                
-CASE_C0_A0          LDAA    PR_D                     
-                    BEQ     CASE_C0_D0              ; If D=1,
-                    JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
-                    JMP     LOGIC_EXIT              ;  and exit
-                                      
-CASE_C0_D0          LDAA    PR_B                     
-                    BEQ     CASE_C0_B0              ; If B=1,
-                    JSR     S_LEFT_TURN_START       ;  Left to rejoin track
-                    JMP     LOGIC_EXIT              ;  and exit
-                
-CASE_C0_B0          LDAA    PR_EF                     
+NO_BUMPER           LDAA    PR_C                    ; If C=0, Off Track,
+                    BNE     ON_TRACK                ;   check other sensors
+  
+CURVE_RIGHT         LDAA    PR_EF                   
                     CMPA    #1                        
-                    BNE     CASE_C0_EF_NOT1         ; If EF=1,
-                    JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
-                    JMP     LOGIC_EXIT              ;  and exit
-                        
-CASE_C0_EF_NOT1     LDAA    PR_EF
-                    CMPA    #$FF
-                    BNE     CASE_C0_EF_0            ; If EF=-1       
-                    JSR     S_LEFT_TURN_START       ;  Left to rejoin track
-                    JMP     LOGIC_EXIT              ;  and exit       
-                
-CASE_C0_EF_0        LDAA    PR_EF                   ; If EF!=0
-                    BNE     LOGIC_ERROR             ;  throw error
-                    JSR     S_RIGHT_TURN_START      ; Else Right Turn <--------------------------- SUBJECT TO CHANGE
-                    JMP     LOGIC_EXIT              ;  and exit
-                                                                        
-;               Case A=0,C=1 | T,L-Junc, S turn, or dead end                
-C_NOT_ZERO      LDAA    PR_A                    ; If A=0, At junction or S turn
-                BNE     A_NOT_ZERO              ;  Must turn left, right, or 180
-                
-                    LDAA    PR_D                    
-                    BEQ     CASE_C1_D0              ; If D=1
-                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
-                    JMP     LOGIC_EXIT              ;  and exit
-                
-CASE_C1_D0          LDAA    PR_B
-                    BEQ     CASE_C1_B0              ; If B=1                    
-                    JSR     LEFT_TURN_START         ;  Left on T or L junctions
-                    JMP     LOGIC_EXIT              ;  and exit
-                
-               
-CASE_C1_B0          LDAA    PR_EF                   
-                    CMPA    #1                        
-                    BNE     CASE_C1_EF_NOT1         ; If EF=1, 
+                    BNE     CURVE_LEFT              ; If EF=1, 
                     JSR     S_RIGHT_TURN_START      ;  S_Right on S paths or to straighten out
+                    BRA     FWD_START  
                     JMP     LOGIC_EXIT              ;  and exit
                   
-CASE_C1_EF_NOT1     LDAA    PR_EF
+CURVE_LEFT          LDAA    PR_EF
                     CMPA    #$FF   
-                    BNE     CASE_C1_EF_0            ; If EF=-1,    
+                    BNE     ERR                     ; If EF=-1,    
                     JSR     S_LEFT_TURN_START       ;  S_Left on S paths or to straighten out
+                    BRA     FWD_START  
                     JMP     LOGIC_EXIT              ;  and exit
                 
-CASE_C1_EF_0        LDAA    PR_EF                   ; If EF!=0
+ERR                 LDAA    PR_EF                   ; If EF!=0
                     BNE     LOGIC_ERROR             ;  throw error
-                    JSR     S_RIGHT_TURN_START      ; Else Right Turn <------------------------------ SUBJECT TO CHANGE
+                    JMP     REV_START ;  and go into the STOP state
+                    ;JSR     S_RIGHT_TURN_START      ; Else Right Turn <------------------------------ SUBJECT TO CHANGE
+                    JMP     LOGIC_EXIT              ;  and exit  
+  
+  
+  
+                
+
+
+
+
+     
+ON_TRACK            LDAA    PR_A                    ; If A=0, At junction or S turn
+                    BNE     A_NOT_ZERO              ;  Must turn left, right, or 180
+                
+                    LDAA    PR_D                    
+;                    BEQ     
+                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
                     JMP     LOGIC_EXIT              ;  and exit
-                                                        
-;               CASE A=1,C=1 | T-Junc or FWD    
-A_NOT_ZERO      LDAA    PR_A
-                CMPA    #1
-                BNE     LOGIC_ERROR
+
+A_NOT_ZERO          BRA     FWD_START  
+                    JMP     LOGIC_EXIT 
+
+
+
+
                 
-                    LDAA    PR_D                    ; If D=1,
-                    BNE     RIGHT_TURN_START        ;  Right turn on T junction
-                    BRA     FWD_START               ; Else FWD (even on left T junction)
-                
+;CASE_C0_A0          LDAA    PR_D                     
+;                    BEQ     CASE_C0_D0              ; If D=1,
+;                    JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
+;                    JMP     LOGIC_EXIT              ;  and exit
+;                                     
+;CASE_C0_D0          LDAA    PR_B                     
+;                    BEQ     CASE_C0_B0              ; If B=1,
+;                    JSR     S_LEFT_TURN_START       ;  Left to rejoin track
+;                    JMP     LOGIC_EXIT              ;  and exit
+;                
+;CASE_C0_B0          LDAA    PR_EF                     
+;                    CMPA    #1                        
+;                    BNE     CASE_C0_EF_NOT1         ; If EF=1,
+;                    JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
+;                    JMP     LOGIC_EXIT              ;  and exit
+;                        
+;CASE_C0_EF_NOT1     LDAA    PR_EF
+;                    CMPA    #$FF
+;                    BNE     CASE_C0_EF_0            ; If EF=-1       
+;                    JSR     S_LEFT_TURN_START       ;  Left to rejoin track
+;                    JMP     LOGIC_EXIT              ;  and exit       
+;                
+;CASE_C0_EF_0        LDAA    PR_EF                   ; If EF!=0
+;                    BNE     LOGIC_ERROR             ;  throw error
+;                    JSR     S_RIGHT_TURN_START      ; Else Right Turn <--------------------------- SUBJECT TO CHANGE
+;                    JMP     LOGIC_EXIT              ;  and exit
+;                                                                        
+
+;                
+;CASE_C1_D0          LDAA    PR_B
+;                    BEQ     CASE_C1_B0              ; If B=1                    
+;                    JSR     LEFT_TURN_START         ;  Left on T or L junctions
+;                    JMP     LOGIC_EXIT              ;  and exit
+;                
+;               
+
+;                                                        
+;;               CASE A=1,C=1 | T-Junc or FWD    
+
+;                
+;                    LDAA    PR_D                    ; If D=1,
+;                    BNE     RIGHT_TURN_START        ;  Right turn on T junction
+;                    BRA     FWD_START               ; Else FWD (even on left T junction)
+;                
 ;               Error Message                
 LOGIC_ERROR     LDAA    #$C0
                 JSR     cmd2LCD
@@ -5907,7 +5924,7 @@ INIT_RUN        ; Turn on Motors (FWD)
 FWD_START           JSR     INIT_RUN          ; SR just turns on motors in FWD
                     MOVB    #FWD,MOTOR_STATE  ;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #1000             ; Go FWD for 50ms
+                    LDY     #1500             ; Go FWD for 50ms
                     JSR     del_50us          ;     "
                     RTS   
                 
@@ -5950,7 +5967,7 @@ S_LEFT_TURN_START   JSR     starFWD
                     JSR     portREV
                     MOVB    #LTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #1000             ; Turn Left for 50ms
+                    LDY     #1500             ; Turn Left for 50ms
                     JSR     del_50us          ;     "
                     RTS     
                 
@@ -5958,7 +5975,7 @@ S_RIGHT_TURN_START  JSR     starREV
                     JSR     portFWD           
                     MOVB    #RTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #1000             ; Turn Right for 50ms
+                    LDY     #1500             ; Turn Right for 50ms
                     JSR     del_50us          ;     "
                     RTS                   
                 
@@ -6545,7 +6562,7 @@ FOURTH_BUMP     JSR SENSOR_ROUTINE
  
                 LDAB SENSOR_LINE
                 CLRA
-                LDY #95
+                LDY #67
                 EMUL
                 LDX #100
                 EDIV
