@@ -207,8 +207,10 @@ _Startup:
                 JSR   initLCD             ; Initialize the LCD
                 JSR   CLR_LCD_BUF         ; Write 'space' characters to the LCD buffer
                 JSR   CALIBRATE           ; Calibrate sensor thresholds
-                LDAA  #$01
+                LDAA  #$80
                 JSR   cmd2LCD             ; Clear the Display
+                LDX   #CLEAR_LINE         ;
+                JSR   putsLCD
                 MOVB  #STOP,CURRENT_STATE ; Initialize State to STOP
                 
                 LDAA  #$80                ;
@@ -216,12 +218,6 @@ _Startup:
                 LDX   #msg_battery        ;  performing this out of main loop
                 JSR   putsLCD             ;  conserves E-Clk resources
                 
-
-
-
-
-
-
 ;---------------------------------------------------------------------------
 ;               Main Loop                          
 ;   Each main loop Executes:                    
@@ -394,14 +390,14 @@ CASE_C1_EF_NOT1     LDAA    PR_EF
                 
 CASE_C1_EF_0        LDAA    PR_EF                   ; If EF!=0
                     BNE     LOGIC_ERROR             ;  throw error
-                    JSR     TURN_180_START          ; Else turn 180 degrees on a dead end
+                    JSR     S_RIGHT_TURN_START      ; Else Right Turn <------------------------------ SUBJECT TO CHANGE
                     JMP     LOGIC_EXIT              ;  and exit
                                                         
 ;               CASE A=1,C=1 | T-Junc or FWD    
 A_NOT_ZERO      LDAA    PR_A
                 CMPA    #1
+                BNE     LOGIC_ERROR
                 
-                    BNE     LOGIC_ERROR
                     LDAA    PR_D                    ; If D=1,
                     BNE     RIGHT_TURN_START        ;  Right turn on T junction
                     BRA     FWD_START               ; Else FWD (even on left T junction)
@@ -456,7 +452,7 @@ LEFT_TURN_START     JSR     starFWD
                     JSR     portREV
                     MOVB    #LTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #10000            ; Turn Left for 500ms
+                    LDY     #2000             ; Turn Left for 100ms
                     JSR     del_50us          ;     "
                     RTS 
                 
@@ -464,18 +460,18 @@ RIGHT_TURN_START    JSR     starREV
                     JSR     portFWD           
                     MOVB    #RTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #10000            ; Turn Right for 500ms
+                    LDY     #2000             ; Turn Right for 100ms
                     JSR     del_50us          ;     "
                     RTS      
                 
 TURN_180_START      JSR     starREV
                     JSR     portREV
-                    MOVB    #PI,MOTOR_STATE  ;
+                    MOVB    #PI,MOTOR_STATE   ;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #5000             ; REV for 250ms
                     JSR     del_50us          ;     "
                     JSR     portFWD
-                    LDY     #20000            ; Turn Right for 1s
+                    LDY     #10000            ; Turn Right for 500ms
                     JSR     del_50us
                     RTS
                   
