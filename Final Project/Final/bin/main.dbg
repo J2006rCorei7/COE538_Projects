@@ -5800,10 +5800,10 @@ NO_REAR_BUMP    BRSET   PORTAD0,$04,NO_BUMPER   ; If FWD_BUMP,
 NO_BUMPER       LDAA    PR_C                    ; If C=0, Off Track,
                 BNE     C_NOT_ZERO              ;  check other sensors
                 
-                    LDAA    PR_A                     
-                    BEQ     CASE_C0_A0              ; If A=1, 
-                    JSR     FWD_START               ;  FWD to rejoin track
-                    JMP     LOGIC_EXIT              ;  and exit
+                LDAA    PR_A                     
+                BEQ     CASE_C0_A0              ; If A=1, 
+                JSR     FWD_START               ;  FWD to rejoin track
+                JMP     LOGIC_EXIT              ;  and exit
                 
 CASE_C0_A0          LDAA    PR_D                     
                     BEQ     CASE_C0_D0              ; If D=1,
