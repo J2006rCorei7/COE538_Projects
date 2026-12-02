@@ -5613,6 +5613,15 @@ STOP            EQU 0
 IDLE            EQU 1
 RUN             EQU 2
 
+MOTOR_STATE     RMB 1
+FWD             EQU 0
+REV             EQU 1
+RTURN           EQU 2
+LTURN           EQU 3
+S_RTURN         EQU 4
+S_LTURN         EQU 5
+
+
 tab             dc.b  "STP",0
                 dc.b  "IDL",0
                 dc.b  "RUN",0
@@ -5795,12 +5804,12 @@ NO_BUMPER       LDAA    PR_C                    ; If C=0, Off Track,
                 
 CASE_C0_A0      LDAA    PR_D                     
                 BEQ     CASE_C0_D0              ; If D=1,
-                JSR     RIGHT_TURN_START        ;  Right to rejoin track
+                JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
                 JMP     LOGIC_EXIT              ;  and exit
                                       
 CASE_C0_D0      LDAA    PR_B                     
                 BEQ     CASE_C0_B0              ; If B=1,
-                JSR     LEFT_TURN_START         ;  Left to rejoin track
+                JSR     S_LEFT_TURN_START       ;  Left to rejoin track
                 JMP     LOGIC_EXIT              ;  and exit
                 
 CASE_C0_B0      LDAA    PR_EF                     
@@ -5817,7 +5826,7 @@ CASE_C0_EF_NOT1 LDAA    PR_EF
                 
 CASE_C0_EF_0    LDAA    PR_EF                   ; If EF!=0
                 BNE     LOGIC_ERROR             ;  throw error
-                JSR     REV_START               ; Else reverse <--------------------------- SUBJECT TO CHANGE
+                JSR     S_RIGHT_TURN_START      ; Else reverse <--------------------------- SUBJECT TO CHANGE
                 JMP     LOGIC_EXIT              ;  and exit
                                                                         
 ;               Case A=0,C=1 | T,L-Junc, S turn, or dead end                
@@ -5893,8 +5902,10 @@ INIT_RUN        ; Turn on Motors (FWD)
 ;                   Motor Control Subroutines (Temporary) <-------------------------------------------------------
                 
 FWD_START           BRA     INIT_RUN          ; SR just turns on motors in FWD
-                    LDY     #2000             ; Go FWD for 100ms
-                    JSR     del_50us          ;     "
+                    MOVB    #FWD,MOTOR_STATE  ;
+                    LDAA    TOF_COUNTER       ;
+                    ADDA    #FWD_INTERVAL     ;
+                    STAA    T_FWD             ;
                     RTS   
                 
 REV_START           JSR     starREV           
@@ -6380,7 +6391,6 @@ portREV     LDAA  PORTA
             ORAA  #%00000001
             STAA  PORTA
             RTS
-                ;INCLUDE 'Guider_CTRL.asm'
                 INCLUDE 'Photo_Calibration.asm'
 ;---------------------------------------------------------------------------
 ;               Photoresistor Calibration Library
