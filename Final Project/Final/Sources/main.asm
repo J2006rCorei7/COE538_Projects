@@ -452,16 +452,16 @@ REV_START           JSR     starREV
                     JSR     del_50us          ;     "
                     RTS
                 
-LEFT_TURN_START     JSR     starREV
-                    JSR     portFWD
+LEFT_TURN_START     JSR     starFWD
+                    JSR     portREV
                     MOVB    #LTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #10000            ; Turn Left for 500ms
                     JSR     del_50us          ;     "
                     RTS 
                 
-RIGHT_TURN_START    JSR     starFWD
-                    JSR     portREV           
+RIGHT_TURN_START    JSR     starREV
+                    JSR     portFWD           
                     MOVB    #RTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #10000            ; Turn Right for 500ms
@@ -479,16 +479,16 @@ TURN_180_START      JSR     starREV
                     JSR     del_50us
                     RTS
                   
-S_LEFT_TURN_START   JSR     starREV
-                    JSR     portFWD
+S_LEFT_TURN_START   JSR     starFWD
+                    JSR     portREV
                     MOVB    #LTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #1000             ; Turn Left for 50ms
                     JSR     del_50us          ;     "
                     RTS     
                 
-S_RIGHT_TURN_START  JSR     starFWD
-                    JSR     portREV           
+S_RIGHT_TURN_START  JSR     starREV
+                    JSR     portFWD           
                     MOVB    #RTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #1000             ; Turn Right for 50ms
