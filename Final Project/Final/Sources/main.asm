@@ -149,6 +149,8 @@ REV             EQU 5
 RTURN           EQU 6
 LTURN           EQU 7
 PI              EQU 8
+RSLOW           EQU 9
+LSLOW           EQU 10
 
 tab             dc.b  "STP",0
                 dc.b  "IDL",0
@@ -158,7 +160,9 @@ tab             dc.b  "STP",0
                 dc.b  "REV",0
                 dc.b  "RT ",0
                 dc.b  "LT ",0
-                dc.b  "180",0                
+                dc.b  "180",0 
+                dc.b  "RS ",0
+                dc.b  "LS ",0               
 
 ; Driving Intervals
 FWD_INTERVAL    EQU 1   ; 5ms delay (at 23Hz)
@@ -360,12 +364,12 @@ ON_TRACK            LDAA    PR_A                    ; If A=0, At junction or S t
                     BNE     A_NOT_ZERO              ;  Must turn left, right, or 180
                 
                     LDAA    PR_D                      
-                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
+                    ;JSR     RIGHT_TURN_START        ;  Right on T or L junctions
                     JMP     LOGIC_EXIT              ;  and exit
 
 A_NOT_ZERO          LDAA    PR_D   
-                    BEQ     FWD_START               ;  if we not turning, then move     
-                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
+                    BEQ     FWD_START                ;  if we not turning, then move     
+                    ;JSR     RIGHT_TURN_START        ;  Right on T or L junctions
                     JMP     LOGIC_EXIT
 
                 
@@ -403,7 +407,7 @@ INIT_RUN        ; Turn on Motors (FWD)
 FWD_START           JSR     INIT_RUN          ; SR just turns on motors in FWD
                     MOVB    #FWD,MOTOR_STATE  ;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #1500             ; Go FWD for 50ms
+                    LDY     #2000             ; Go FWD for 50ms
                     JSR     del_50us          ;     "
                     RTS   
                 
@@ -444,7 +448,7 @@ TURN_180_START      JSR     starREV
                   
 S_LEFT_TURN_START   JSR     starFWD
                     JSR     portREV
-                    MOVB    #LTURN,MOTOR_STATE;
+                    MOVB    #LSLOW,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #1500             ; Turn Left for 50ms
                     JSR     del_50us          ;     "
@@ -452,7 +456,7 @@ S_LEFT_TURN_START   JSR     starFWD
                 
 S_RIGHT_TURN_START  JSR     starREV
                     JSR     portFWD           
-                    MOVB    #RTURN,MOTOR_STATE;
+                    MOVB    #RSLOW,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
                     LDY     #1500             ; Turn Right for 50ms
                     JSR     del_50us          ;     "
