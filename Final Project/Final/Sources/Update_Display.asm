@@ -8,7 +8,7 @@
 
 ; The Display looks like this:
 ;   01234567890123456789
-;   Bt XX.XXV______STATE
+;   Bt XX.XXV_MTR__STATE
 ;   FF_PP_MM_SS_LL_ABCDE 
 
 UPDATE_DISPLAY
@@ -70,6 +70,23 @@ UPDATE_DISPLAY
                 LDX     #tab          
                 ABX
                 JSR     putsLCD          ; Display State
+                          
+                RTS
+                                
+;---------------------------------------------------------------------------
+;               Display Motor Routine
+
+;     Displays the state of the motors                
+
+DISPLAY_MOTOR 
+                LDAA    #$8A
+                JSR     cmd2LCD
                 
-          
+                LDAB    MOTOR_STATE      ; Index Current State
+                LSLB
+                LSLB
+                LDX     #tab
+                ABX
+                JSR     putsLCD          ; Display State
+                
                 RTS

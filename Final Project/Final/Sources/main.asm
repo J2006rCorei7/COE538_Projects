@@ -142,9 +142,23 @@ STOP            EQU 0
 IDLE            EQU 1
 RUN             EQU 2
 
+MOTOR_STATE     RMB 1
+NONE            EQU 3
+FWD             EQU 4
+REV             EQU 5
+RTURN           EQU 6
+LTURN           EQU 7
+PI              EQU 8
+
 tab             dc.b  "STP",0
                 dc.b  "IDL",0
                 dc.b  "RUN",0
+                dc.b  "   ",0
+                dc.b  "FWD",0
+                dc.b  "REV",0
+                dc.b  "RT ",0
+                dc.b  "LT ",0
+                dc.b  "180",0                
 
 ; Driving Intervals
 FWD_INTERVAL    EQU 1   ; 5ms delay (at 23Hz)
@@ -193,6 +207,7 @@ _Startup:
                 JSR   initLCD             ; Initialize the LCD
                 JSR   CLR_LCD_BUF         ; Write 'space' characters to the LCD buffer
                 JSR   CALIBRATE           ; Calibrate sensor thresholds
+                JSR   CLR_LCD_BUF         ; Write 'space' characters to the LCD buffer
                 MOVB  #STOP,CURRENT_STATE ; Initialize State to STOP
                 
                 LDAA  #$80                ;
@@ -422,30 +437,40 @@ INIT_RUN        ; Turn on Motors (FWD)
 ;                   Motor Control Subroutines (Temporary) <-------------------------------------------------------
                 
 FWD_START           BRA     INIT_RUN          ; SR just turns on motors in FWD
+                    MOVB    #FWD,MOTOR_STATE  ;
+                    JSR     DISPLAY_MOTOR     ;
                     LDY     #1000             ; Go FWD for 50ms
                     JSR     del_50us          ;     "
                     RTS   
                 
 REV_START           JSR     starREV           
                     JSR     portREV
+                    MOVB    #REV,MOTOR_STATE  ;
+                    JSR     DISPLAY_MOTOR     ;
                     LDY     #1000             ; Go REV for 50ms
                     JSR     del_50us          ;     "
                     RTS
                 
 LEFT_TURN_START     JSR     starREV
                     JSR     portFWD
+                    MOVB    #LTURN,MOTOR_STATE;
+                    JSR     DISPLAY_MOTOR     ;
                     LDY     #10000            ; Turn Left for 500ms
                     JSR     del_50us          ;     "
                     RTS 
                 
 RIGHT_TURN_START    JSR     starFWD
                     JSR     portREV           
+                    MOVB    #RTURN,MOTOR_STATE;
+                    JSR     DISPLAY_MOTOR     ;
                     LDY     #10000            ; Turn Right for 500ms
                     JSR     del_50us          ;     "
                     RTS      
                 
 TURN_180_START      JSR     starREV
                     JSR     portREV
+                    MOVB    #PI,MOTOR_STATE  ;
+                    JSR     DISPLAY_MOTOR     ;
                     LDY     #5000             ; REV for 250ms
                     JSR     del_50us          ;     "
                     JSR     portFWD
@@ -455,13 +480,17 @@ TURN_180_START      JSR     starREV
                   
 S_LEFT_TURN_START   JSR     starREV
                     JSR     portFWD
-                    LDY     #1000            ; Turn Left for 50ms
+                    MOVB    #LTURN,MOTOR_STATE;
+                    JSR     DISPLAY_MOTOR     ;
+                    LDY     #1000             ; Turn Left for 50ms
                     JSR     del_50us          ;     "
                     RTS     
                 
 S_RIGHT_TURN_START  JSR     starFWD
                     JSR     portREV           
-                    LDY     #1000            ; Turn Right for 50ms
+                    MOVB    #RTURN,MOTOR_STATE;
+                    JSR     DISPLAY_MOTOR     ;
+                    LDY     #1000             ; Turn Right for 50ms
                     JSR     del_50us          ;     "
                     RTS                   
                 

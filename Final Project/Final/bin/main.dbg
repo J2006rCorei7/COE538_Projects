@@ -5614,17 +5614,22 @@ IDLE            EQU 1
 RUN             EQU 2
 
 MOTOR_STATE     RMB 1
-FWD             EQU 0
-REV             EQU 1
-RTURN           EQU 2
-LTURN           EQU 3
-S_RTURN         EQU 4
-S_LTURN         EQU 5
-
+NONE            EQU 3
+FWD             EQU 4
+REV             EQU 5
+RTURN           EQU 6
+LTURN           EQU 7
+PI              EQU 8
 
 tab             dc.b  "STP",0
                 dc.b  "IDL",0
                 dc.b  "RUN",0
+                dc.b  "   ",0
+                dc.b  "FWD",0
+                dc.b  "REV",0
+                dc.b  "RT ",0
+                dc.b  "LT ",0
+                dc.b  "180",0                
 
 ; Driving Intervals
 FWD_INTERVAL    EQU 1   ; 5ms delay (at 23Hz)
@@ -5673,6 +5678,7 @@ _Startup:
                 JSR   initLCD             ; Initialize the LCD
                 JSR   CLR_LCD_BUF         ; Write 'space' characters to the LCD buffer
                 JSR   CALIBRATE           ; Calibrate sensor thresholds
+                JSR   CLR_LCD_BUF         ; Write 'space' characters to the LCD buffer
                 MOVB  #STOP,CURRENT_STATE ; Initialize State to STOP
                 
                 LDAA  #$80                ;
@@ -5797,78 +5803,78 @@ NO_REAR_BUMP    BRSET   PORTAD0,$04,NO_BUMPER   ; If FWD_BUMP,
 NO_BUMPER       LDAA    PR_C                    ; If C=0, Off Track,
                 BNE     C_NOT_ZERO              ;  check other sensors
                 
-                LDAA    PR_A                     
-                BEQ     CASE_C0_A0              ; If A=1, 
-                JSR     FWD_START               ;  FWD to rejoin track
-                JMP     LOGIC_EXIT              ;  and exit
+                    LDAA    PR_A                     
+                    BEQ     CASE_C0_A0              ; If A=1, 
+                    JSR     FWD_START               ;  FWD to rejoin track
+                    JMP     LOGIC_EXIT              ;  and exit
                 
-CASE_C0_A0      LDAA    PR_D                     
-                BEQ     CASE_C0_D0              ; If D=1,
-                JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
-                JMP     LOGIC_EXIT              ;  and exit
+CASE_C0_A0          LDAA    PR_D                     
+                    BEQ     CASE_C0_D0              ; If D=1,
+                    JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
+                    JMP     LOGIC_EXIT              ;  and exit
                                       
-CASE_C0_D0      LDAA    PR_B                     
-                BEQ     CASE_C0_B0              ; If B=1,
-                JSR     S_LEFT_TURN_START       ;  Left to rejoin track
-                JMP     LOGIC_EXIT              ;  and exit
+CASE_C0_D0          LDAA    PR_B                     
+                    BEQ     CASE_C0_B0              ; If B=1,
+                    JSR     S_LEFT_TURN_START       ;  Left to rejoin track
+                    JMP     LOGIC_EXIT              ;  and exit
                 
-CASE_C0_B0      LDAA    PR_EF                     
-                CMPA    #1                        
-                BNE     CASE_C0_EF_NOT1         ; If EF=1,
-                JSR     RIGHT_TURN_START        ;  Right to rejoin track
-                JMP     LOGIC_EXIT              ;  and exit
+CASE_C0_B0          LDAA    PR_EF                     
+                    CMPA    #1                        
+                    BNE     CASE_C0_EF_NOT1         ; If EF=1,
+                    JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
+                    JMP     LOGIC_EXIT              ;  and exit
                         
-CASE_C0_EF_NOT1 LDAA    PR_EF
-                CMPA    #$FF
-                BNE     CASE_C0_EF_0            ; If EF=-1       
-                JSR     LEFT_TURN_START         ;  Left to rejoin track
-                JMP     LOGIC_EXIT              ;  and exit       
+CASE_C0_EF_NOT1     LDAA    PR_EF
+                    CMPA    #$FF
+                    BNE     CASE_C0_EF_0            ; If EF=-1       
+                    JSR     S_LEFT_TURN_START       ;  Left to rejoin track
+                    JMP     LOGIC_EXIT              ;  and exit       
                 
-CASE_C0_EF_0    LDAA    PR_EF                   ; If EF!=0
-                BNE     LOGIC_ERROR             ;  throw error
-                JSR     S_RIGHT_TURN_START      ; Else reverse <--------------------------- SUBJECT TO CHANGE
-                JMP     LOGIC_EXIT              ;  and exit
+CASE_C0_EF_0        LDAA    PR_EF                   ; If EF!=0
+                    BNE     LOGIC_ERROR             ;  throw error
+                    JSR     S_RIGHT_TURN_START      ; Else reverse <--------------------------- SUBJECT TO CHANGE
+                    JMP     LOGIC_EXIT              ;  and exit
                                                                         
 ;               Case A=0,C=1 | T,L-Junc, S turn, or dead end                
 C_NOT_ZERO      LDAA    PR_A                    ; If A=0, At junction or S turn
                 BNE     A_NOT_ZERO              ;  Must turn left, right, or 180
                 
-                LDAA    PR_D                    
-                BEQ     CASE_C1_D0              ; If D=1
-                JSR     RIGHT_TURN_START        ;  Right on T or L junctions
-                JMP     LOGIC_EXIT              ;  and exit
+                    LDAA    PR_D                    
+                    BEQ     CASE_C1_D0              ; If D=1
+                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
+                    JMP     LOGIC_EXIT              ;  and exit
                 
-CASE_C1_D0      LDAA    PR_B
-                BEQ     CASE_C1_B0              ; If B=1                    
-                JSR     LEFT_TURN_START         ;  Left on T or L junctions
-                JMP     LOGIC_EXIT              ;  and exit
+CASE_C1_D0          LDAA    PR_B
+                    BEQ     CASE_C1_B0              ; If B=1                    
+                    JSR     LEFT_TURN_START         ;  Left on T or L junctions
+                    JMP     LOGIC_EXIT              ;  and exit
                 
                
-CASE_C1_B0      LDAA    PR_EF                   
-                CMPA    #1                        
-                BNE     CASE_C1_EF_NOT1         ; If EF=1, 
-                JSR     S_RIGHT_TURN_START      ;  S_Right on S paths or to straighten out
-                JMP     LOGIC_EXIT              ;  and exit
+CASE_C1_B0          LDAA    PR_EF                   
+                    CMPA    #1                        
+                    BNE     CASE_C1_EF_NOT1         ; If EF=1, 
+                    JSR     S_RIGHT_TURN_START      ;  S_Right on S paths or to straighten out
+                    JMP     LOGIC_EXIT              ;  and exit
                   
-CASE_C1_EF_NOT1 LDAA    PR_EF
-                CMPA    #$FF   
-                BNE     CASE_C1_EF_0            ; If EF=-1,    
-                JSR     S_LEFT_TURN_START       ;  S_Left on S paths or to straighten out
-                JMP     LOGIC_EXIT              ;  and exit
+CASE_C1_EF_NOT1     LDAA    PR_EF
+                    CMPA    #$FF   
+                    BNE     CASE_C1_EF_0            ; If EF=-1,    
+                    JSR     S_LEFT_TURN_START       ;  S_Left on S paths or to straighten out
+                    JMP     LOGIC_EXIT              ;  and exit
                 
-CASE_C1_EF_0    LDAA    PR_EF                   ; If EF!=0
-                BNE     LOGIC_ERROR             ;  throw error
-                JSR     TURN_180_START          ; Else turn 180 degrees on a dead end
-                JMP     LOGIC_EXIT              ;  and exit
+CASE_C1_EF_0        LDAA    PR_EF                   ; If EF!=0
+                    BNE     LOGIC_ERROR             ;  throw error
+                    JSR     TURN_180_START          ; Else turn 180 degrees on a dead end
+                    JMP     LOGIC_EXIT              ;  and exit
                                                         
 ;               CASE A=1,C=1 | T-Junc or FWD    
 A_NOT_ZERO      LDAA    PR_A
                 CMPA    #1
-                BNE     LOGIC_ERROR
-                LDAA    PR_D                    ; If D=1,
-                BNE     RIGHT_TURN_START        ;  Right turn on T junction
                 
-                BRA     FWD_START               ; Else FWD (even on left T junction)
+                    BNE     LOGIC_ERROR
+                    LDAA    PR_D                    ; If D=1,
+                    BNE     RIGHT_TURN_START        ;  Right turn on T junction
+                    BRA     FWD_START               ; Else FWD (even on left T junction)
                 
 ;               Error Message                
 LOGIC_ERROR     LDAA    #$C0
@@ -5903,31 +5909,39 @@ INIT_RUN        ; Turn on Motors (FWD)
                 
 FWD_START           BRA     INIT_RUN          ; SR just turns on motors in FWD
                     MOVB    #FWD,MOTOR_STATE  ;
-                    LDAA    TOF_COUNTER       ;
-                    ADDA    #FWD_INTERVAL     ;
-                    STAA    T_FWD             ;
+                    JSR     DISPLAY_MOTOR     ;
+                    LDY     #1000             ; Go FWD for 50ms
+                    JSR     del_50us          ;     "
                     RTS   
                 
 REV_START           JSR     starREV           
                     JSR     portREV
-                    LDY     #2000             ; Go REV for 100ms
+                    MOVB    #REV,MOTOR_STATE  ;
+                    JSR     DISPLAY_MOTOR     ;
+                    LDY     #1000             ; Go REV for 50ms
                     JSR     del_50us          ;     "
                     RTS
                 
 LEFT_TURN_START     JSR     starREV
                     JSR     portFWD
+                    MOVB    #LTURN,MOTOR_STATE;
+                    JSR     DISPLAY_MOTOR     ;
                     LDY     #10000            ; Turn Left for 500ms
                     JSR     del_50us          ;     "
                     RTS 
                 
 RIGHT_TURN_START    JSR     starFWD
                     JSR     portREV           
+                    MOVB    #RTURN,MOTOR_STATE;
+                    JSR     DISPLAY_MOTOR     ;
                     LDY     #10000            ; Turn Right for 500ms
                     JSR     del_50us          ;     "
                     RTS      
                 
 TURN_180_START      JSR     starREV
                     JSR     portREV
+                    MOVB    #PI,MOTOR_STATE  ;
+                    JSR     DISPLAY_MOTOR     ;
                     LDY     #5000             ; REV for 250ms
                     JSR     del_50us          ;     "
                     JSR     portFWD
@@ -5937,13 +5951,17 @@ TURN_180_START      JSR     starREV
                   
 S_LEFT_TURN_START   JSR     starREV
                     JSR     portFWD
-                    LDY     #2000            ; Turn Left for 100ms
+                    MOVB    #LTURN,MOTOR_STATE;
+                    JSR     DISPLAY_MOTOR     ;
+                    LDY     #1000             ; Turn Left for 50ms
                     JSR     del_50us          ;     "
                     RTS     
                 
 S_RIGHT_TURN_START  JSR     starFWD
                     JSR     portREV           
-                    LDY     #2000            ; Turn Right for 100ms
+                    MOVB    #RTURN,MOTOR_STATE;
+                    JSR     DISPLAY_MOTOR     ;
+                    LDY     #1000             ; Turn Right for 50ms
                     JSR     del_50us          ;     "
                     RTS                   
                 
@@ -6932,7 +6950,7 @@ DONE_EF         RTS
 
 ; The Display looks like this:
 ;   01234567890123456789
-;   Bt XX.XXV______STATE
+;   Bt XX.XXV_MTR__STATE
 ;   FF_PP_MM_SS_LL_ABCDE 
 
 UPDATE_DISPLAY
@@ -6994,8 +7012,25 @@ UPDATE_DISPLAY
                 LDX     #tab          
                 ABX
                 JSR     putsLCD          ; Display State
+                          
+                RTS
+                                
+;---------------------------------------------------------------------------
+;               Display Motor Routine
+
+;     Displays the state of the motors                
+
+DISPLAY_MOTOR 
+                LDAA    #$8A
+                JSR     cmd2LCD
                 
-          
+                LDAB    MOTOR_STATE      ; Index Current State
+                LSLB
+                LSLB
+                LDX     #tab
+                ABX
+                JSR     putsLCD          ; Display State
+                
                 RTS
 
 ;---------------------------------------------------------------------------
