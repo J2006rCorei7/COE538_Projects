@@ -324,12 +324,12 @@ NO_BUMPER       LDAA    PR_C                    ; If C=0, Off Track,
                 
 CASE_C0_A0      LDAA    PR_D                     
                 BEQ     CASE_C0_D0              ; If D=1,
-                JSR     RIGHT_TURN_START        ;  Right to rejoin track
+                JSR     S_RIGHT_TURN_START      ;  Right to rejoin track
                 JMP     LOGIC_EXIT              ;  and exit
                                       
 CASE_C0_D0      LDAA    PR_B                     
                 BEQ     CASE_C0_B0              ; If B=1,
-                JSR     LEFT_TURN_START         ;  Left to rejoin track
+                JSR     S_LEFT_TURN_START       ;  Left to rejoin track
                 JMP     LOGIC_EXIT              ;  and exit
                 
 CASE_C0_B0      LDAA    PR_EF                     
