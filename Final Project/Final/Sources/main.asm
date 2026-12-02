@@ -98,7 +98,7 @@ TOP_LINE        RMB 20               ; Bottom line of display
 BOT_LINE        RMB 20               ; Bottom line of display
                 FCB NULL             ;  terminated by null
                 
-ASCII_LINE      FCC '00_00_00_00_00_'; ASCII for photoresistor readings
+ASCII_LINE      FCC '00_00_00_00_00 '; ASCII for photoresistor readings
                 FCB NULL             ;  terminated by null                     
 
 CLEAR_LINE      FCC '                    '
@@ -207,7 +207,8 @@ _Startup:
                 JSR   initLCD             ; Initialize the LCD
                 JSR   CLR_LCD_BUF         ; Write 'space' characters to the LCD buffer
                 JSR   CALIBRATE           ; Calibrate sensor thresholds
-                JSR   CLR_LCD_BUF         ; Write 'space' characters to the LCD buffer
+                LDAA  #$01
+                JSR   cmd2LCD             ; Clear the Display
                 MOVB  #STOP,CURRENT_STATE ; Initialize State to STOP
                 
                 LDAA  #$80                ;
