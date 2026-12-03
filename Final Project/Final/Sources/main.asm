@@ -280,7 +280,7 @@ STOP_STATE      BRSET   PORTAD0,$04,NO_STOP     ; If FWD_BUMP
                 BRA     STOP_EXIT
                 
 NO_STOP         NOP     ; Else
-STOP_EXIT       RTS     ;  return to the dispatcher
+STOP_EXIT       RTS     ; return to the dispatcher
 
 ;---------------------------------------------------------------------------
 ;               Idle State Routine                    
@@ -293,7 +293,7 @@ IDLE_STATE      BRCLR   PORTAD0,$04,NO_IDLE     ; If /FWD_BUMP
                 BRA     IDLE_EXIT
                 
 NO_IDLE         NOP     ; Else
-IDLE_EXIT       RTS     ;  return to the dispatcher  
+IDLE_EXIT       RTS     ; return to the dispatcher  
 
 ;---------------------------------------------------------------------------
 ;               Run State Routine                                          
@@ -318,84 +318,78 @@ IDLE_EXIT       RTS     ;  return to the dispatcher
 RUN_STATE:
 
 ;               Bumper Logic                
-BUMPER_LOGIC    BRSET   PORTAD0,$08,NO_REAR_BUMP ;If REAR_BUMP,   
-                JSR     INIT_STOP               ;  Initialize the STOP state
-                MOVB    #STOP,CURRENT_STATE     ;  and go into the STOP state
+BUMPER_LOGIC    BRSET   PORTAD0,$08,NO_REAR_BUMP; If REAR_BUMP:   
+                JSR     INIT_STOP               ; Initialize the STOP state
+                MOVB    #STOP,CURRENT_STATE     ; and go into the STOP state
                 JMP     LOGIC_EXIT
 
   
-NO_REAR_BUMP    BRSET   PORTAD0,$04,NO_BUMPER   ; If FWD_BUMP,
-                JSR     TURN_180_START          ;  turn 180 degrees
-                JMP     LOGIC_EXIT              ;  and exit
+NO_REAR_BUMP    BRSET   PORTAD0,$04,NO_BUMPER   ; If FWD_BUMP:
+                JSR     TURN_180_START          ; Turn 180 degrees
+                JMP     LOGIC_EXIT              ; and exit
 
 
 
 
 ;               Photresistor Logic
-;               Case C=0    | Off Track
-NO_BUMPER           LDAA    PR_C                    ; If C=0, Off Track,
-                    BNE     ON_TRACK                ;   check other sensors
-
-REDUN_R_CHECK       LDAA    PR_D   
-                    BEQ     CURVE_RIGHT                ;  if we not turning, then move     
-                    
-                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
-                    JMP     LOGIC_EXIT
-
-
+;               Case C=0  | Off Track
+NO_BUMPER       LDAA    PR_C                ; Check C sensor
+                BNE     ON_TRACK            ; If C=0: (Off Track)
+                                                ; Check other sensors
+; Redundancy Right Check                                                
+REDUN_R_CHECK   LDAA    PR_D                ; Check D sensor
+                BEQ     CURVE_RIGHT         ; If we are not turning, then move     
+                JSR     RIGHT_TURN_START    ; Right on T or L junctions
+                JMP     LOGIC_EXIT          ; Exit logic
   
-CURVE_RIGHT         LDAA    PR_EF                   
-                    CMPA    #1                        
-                    BNE     CURVE_LEFT              ; If EF=1, 
-                    JSR     S_RIGHT_TURN_START      ;  S_Right on S paths or to straighten out
-                    BRA     FWD_START  
-                    JMP     LOGIC_EXIT              ;  and exit
+CURVE_RIGHT     LDAA    PR_EF               ; Check EF sensor  
+                CMPA    #1                  ; If EF=1: (Adjust Right)       
+                BNE     CURVE_LEFT          ; Else: Check for EF=-1 (in CURVE_LEFT)
+                JSR     S_RIGHT_TURN_START  ; Short Turn Right on S paths or to straighten out
+                BRA     FWD_START           ; Return to going forward
+                JMP     LOGIC_EXIT          ; and exit logic
                   
-CURVE_LEFT          LDAA    PR_EF
-                    CMPA    #$FF   
-                    BNE     ERR                     ; If EF=-1,    
-                    JSR     S_LEFT_TURN_START       ;  S_Left on S paths or to straighten out
-                    BRA     FWD_START  
-                    JMP     LOGIC_EXIT              ;  and exit
+CURVE_LEFT      LDAA    PR_EF               ; Check EF sensor
+                CMPA    #$FF                ; If EF=-1: (Adjust Left)
+                BNE     NOT_NEG_ONE         ; Else: Check for EF=0 (in NOT_NEG_ONE)     
+                JSR     S_LEFT_TURN_START   ; Short Turn Left on S paths or to straighten out
+                BRA     FWD_START           ; Return to going forward
+                JMP     LOGIC_EXIT          ; and exit logic
                 
-ERR                 LDAA    PR_EF                   ; If EF!=0
-                    BNE     LOGIC_ERROR             ;  throw error
-                    JSR     FWD_START               ; move back a bit       
-                    ;JSR     S_RIGHT_TURN_START      ; Else Right Turn <------------------------------ SUBJECT TO CHANGE
-                    JMP     LOGIC_EXIT              ;  and exit  
+NOT_NEG_ONE     LDAA    PR_EF               ; Check EF sensor
+                BNE     LOGIC_ERROR         ; If EF!=0: Throw Error
+                JSR     FWD_START           ; Return to going forward       
+                JMP     LOGIC_EXIT          ; and exit logic 
   
-; On track logic for turning 
+; On track logic for turning     
+ON_TRACK        LDAA    PR_A                ; Check A sensor 
+                BNE     A_NOT_ZERO          ; If A!=0: Must turn (LEFT, RIGHT, or 180),                             
+                JSR     FWD_START           ; So, go to turning logic
+                                            ; Else (A=0): At T-Junction or S curve
+                LDAA    PR_D                ; Check D sensor      
+                BEQ     MOVE_ON_TRACK       ; If D=0: Continue forward (Ignore B sensor)
+                                            ; Else (D=1): At T- or L-Junction,
+                JSR     RIGHT_TURN_START    ; So, turn Right
+                JMP     LOGIC_EXIT          ; and exit logic
+
+MOVE_ON_TRACK   JSR     FWD_START           ; Continue moving forward on track
+                JMP     LOGIC_EXIT          ; and exit logic
 
 
-     
-ON_TRACK            LDAA    PR_A                    ; If A=0, At junction or S turn
-                    BNE     A_NOT_ZERO              ;  Must turn left, right, or 180
-                    JSR     FWD_START
-                    LDAA    PR_D                      
-                    BEQ     MOVE_ON_TRACK 
-                    
-                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
-                    JMP     LOGIC_EXIT              ;  and exit
-
-MOVE_ON_TRACK       JSR FWD_START
-                    JMP LOGIC_EXIT
-
-
-A_NOT_ZERO          LDAA    PR_D   
-                    BEQ     FWD_START                ;  if we not turning, then move     
-                    
-                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
-                    JMP     LOGIC_EXIT
-
-                
-;               Error Message                
-LOGIC_ERROR     LDAA    #$C0
+A_NOT_ZERO      LDAA    PR_D                ; Check D sensor
+                BEQ     FWD_START           ; If D=0:      
+                                            ; Else (D=1): Must turn Right
+                JSR     RIGHT_TURN_START    ; Turn Right
+                JMP     LOGIC_EXIT          ; and exit logic
+      
+;               Display Error Message                
+LOGIC_ERROR     LDAA    #$C0               
                 JSR     cmd2LCD
                 LDX     #err_msg_run_state
                 JSR     putsLCD
-                SWI     ; Error, A and C are neither 1 nor 0
+                SWI     ; Error: A and C are neither 1 nor 0
 
-LOGIC_EXIT      RTS;
+LOGIC_EXIT      RTS
                 
 ;---------------------------------------------------------------------------
 ;               State Initializations
@@ -417,83 +411,95 @@ INIT_RUN        ; Turn on Motors (FWD)
                 RTS        
 
 ;---------------------------------------------------------------------------
-;                   Motor Control Subroutines (Temporary) <-------------------------------------------------------
+;                   Motor Control Subroutines
                 
 FWD_START           JSR     INIT_RUN          ; SR just turns on motors in FWD
-                    MOVB    #FWD,MOTOR_STATE  ;
-                    JSR     DISPLAY_MOTOR     ;
-                    LDY     #1600             ; Go FWD for 50ms
-                    JSR     del_50us          ;     "
+                    MOVB    #FWD,MOTOR_STATE  ; Set MOTOR_STATE to FWD
+                    JSR     DISPLAY_MOTOR     ; Display MOTOR_STATE
+                    LDY     #1600             ; Go FWD for 80ms
+                    JSR     del_50us           
                     RTS   
                 
-REV_START           JSR     allOff
-                    JSR     starREV           
-                    JSR     portREV
-                    JSR     allOn
-                    MOVB    #REV,MOTOR_STATE  ;
-                    JSR     DISPLAY_MOTOR     ;
-                    LDY     #3000             ; Go REV for 50ms
-                    JSR     del_50us          ;     "
-                    RTS
-                
-LEFT_TURN_START     JSR     starFWD
-                    JSR     portREV
-                    MOVB    #LTURN,MOTOR_STATE;
-                    JSR     DISPLAY_MOTOR     ;
-                    LDY     #2000             ; Turn Left for 100ms
-                    JSR     del_50us          ;     "
-                    RTS 
-                
-RIGHT_TURN_START    JSR     allOff
-                    JSR     starFWD
-                    JSR     portFWD           
-                    JSR     allOn
-                    LDY     #11000 
-                    JSR     del_50us 
+REV_START           JSR     allOff            ; Turn OFF all motors
+                    JSR     starREV           ; Set both sides to reverse
+                    JSR     portREV           ; "
+                    JSR     allOn             ; Turn ON all motors
+                    MOVB    #REV,MOTOR_STATE  ; Set MOTOR_STATE to REV
+                    JSR     DISPLAY_MOTOR     ; Display MOTOR_STATE
+                    LDY     #3000             ; Go REV for 150ms
+                    JSR     del_50us          
+                                    
+; eebot goes forward for a bit to line up motors with the line before turning
+LEFT_TURN_START     JSR     allOff            ; Turn OFF all motors
+                    JSR     starFWD           ; Set both sides to forward
+                    JSR     portFWD           ; "
+                    JSR     allOn             ; Turn ON all motors
+                    LDY     #11000            ; Go FWD for 550ms (0.55s)
+                    JSR     del_50us          
                     
-                    JSR     allOff
-                    JSR     starREV
-                    JSR     portFWD           
-                    JSR     allOn
-                    MOVB    #RTURN,MOTOR_STATE;
-                    JSR     DISPLAY_MOTOR     ;
-                    LDY     #28000             ; Turn Right for 100ms
-                    JSR     del_50us  
-                    JSR     allOff              ;     "
-                    LDY     #1000             
-                    JSR     del_50us
-                    JSR     allOn
+                    JSR     allOff            ; Turn OFF all motors
+                    JSR     starREV           ; Set Right Side Motors REV
+                    JSR     portFWD           ; Set Left Side Motors FWD
+                    JSR     allOn             ; Turn ON all motors
+                    MOVB    #RTURN,MOTOR_STATE; Set MOTOR_STATE to RIGHT TURN
+                    JSR     DISPLAY_MOTOR     ; Display Motor State
+                    LDY     #28000            ; Turn Right for 1400ms (1.4s)
+                    JSR     del_50us          ;
+                    JSR     allOff            ; Turn OFF all motors  
+                    LDY     #1000             ; Delay for 50ms to let eebot
+                    JSR     del_50us          ; stop moving completely
+                    RTS
+
+; eebot goes forward for a bit to line up motors with the line before turning                                  
+RIGHT_TURN_START    JSR     allOff            ; Turn OFF all motors
+                    JSR     starFWD           ; Set both sides to forward
+                    JSR     portFWD           ; "
+                    JSR     allOn             ; Turn ON all motors
+                    LDY     #11000            ; Go FWD for 550ms (0.55s)
+                    JSR     del_50us          
+                    
+                    JSR     allOff            ; Turn OFF all motors
+                    JSR     starREV           ; Set Right Side Motors REV
+                    JSR     portFWD           ; Set Left Side Motors FWD
+                    JSR     allOn             ; Turn ON all motors
+                    MOVB    #RTURN,MOTOR_STATE; Set MOTOR_STATE to RIGHT TURN
+                    JSR     DISPLAY_MOTOR     ; Display Motor State
+                    LDY     #28000            ; Turn Right for 1400ms (1.4s)
+                    JSR     del_50us          ;
+                    JSR     allOff            ; Turn OFF all motors  
+                    LDY     #1000             ; Delay for 50ms to let eebot
+                    JSR     del_50us          ; stop moving completely
                     RTS      
                 
-TURN_180_START      JSR     allOff
-                    JSR     starREV
-                    JSR     portREV
-                    JSR     allOn
-                    MOVB    #PI,MOTOR_STATE   ;
-                    JSR     DISPLAY_MOTOR     ;
-                    LDY     #22000             ; REV for 250ms
-                    JSR     del_50us          ;     "
-                    JSR     allOff
-                    JSR     portFWD
-                    JSR     allOn
-                    LDY     #59000            ; Turn Right for 500ms
+TURN_180_START      JSR     allOff            ; Turn OFF all motors
+                    JSR     starREV           ; Set both motors REV
+                    JSR     portREV           ; "
+                    JSR     allOn             ; Turn ON all motors
+                    MOVB    #PI,MOTOR_STATE   ; Set MOTOR_STATE to 180 turn
+                    JSR     DISPLAY_MOTOR     ; Display MOTOR_STATE
+                    LDY     #22000            ; REV for 1100ms (1.1s)
+                    JSR     del_50us          ; "
+                    JSR     allOff            ; Turn OFF all motors
+                    JSR     portFWD           ; Set Left Side Motors FWD
+                    JSR     allOn             ; Turn ON all motors
+                    LDY     #59000            ; Turn Right for 2950ms (2.95s)
                     JSR     del_50us
                     RTS
                   
-S_LEFT_TURN_START   JSR     starFWD
-                    JSR     portREV
-                    MOVB    #LSLOW,MOTOR_STATE;
-                    JSR     DISPLAY_MOTOR     ;
-                    LDY     #2400             ; Turn Left for 2100*50us
-                    JSR     del_50us          ;     "
+S_LEFT_TURN_START   JSR     starFWD           ; Set Right Side Motors FWD
+                    JSR     portREV           ; Set Left Side Motors REV
+                    MOVB    #LSLOW,MOTOR_STATE; Set MOTOR_STATE to SHORT LEFT TURN
+                    JSR     DISPLAY_MOTOR     ; Display MOTOR_STATE
+                    LDY     #2400             ; Turn Left for 120ms
+                    JSR     del_50us          ; "
                     RTS     
                 
-S_RIGHT_TURN_START  JSR     starREV
-                    JSR     portFWD           
-                    MOVB    #RSLOW,MOTOR_STATE;
-                    JSR     DISPLAY_MOTOR     ;
-                    LDY     #2000             ; Turn Right for 2100*50us
-                    JSR     del_50us          ;     "
+S_RIGHT_TURN_START  JSR     starREV           ; Set Right Side Motors REV
+                    JSR     portFWD           ; Set Left Side Motors FWD
+                    MOVB    #RSLOW,MOTOR_STATE; Set MOTOR_STATE to SHORT RIGHT TURN
+                    JSR     DISPLAY_MOTOR     ; Display MOTOR_STATE
+                    LDY     #2000             ; Turn Right for 100ms
+                    JSR     del_50us          ; "
                     RTS                   
                 
 
