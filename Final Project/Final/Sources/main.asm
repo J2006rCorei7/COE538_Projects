@@ -448,7 +448,7 @@ RIGHT_TURN_START    JSR     allOff
                     JSR     starFWD
                     JSR     portFWD           
                     JSR     allOn
-                    LDY     #5000 
+                    LDY     #11000 
                     JSR     del_50us 
                     
                     JSR     allOff
@@ -457,7 +457,7 @@ RIGHT_TURN_START    JSR     allOff
                     JSR     allOn
                     MOVB    #RTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #17500             ; Turn Right for 100ms
+                    LDY     #28000             ; Turn Right for 100ms
                     JSR     del_50us  
                     JSR     allOff              ;     "
                     LDY     #1000             
@@ -476,7 +476,7 @@ TURN_180_START      JSR     allOff
                     JSR     allOff
                     JSR     portFWD
                     JSR     allOn
-                    LDY     #50000            ; Turn Right for 500ms
+                    LDY     #59000            ; Turn Right for 500ms
                     JSR     del_50us
                     RTS
                   
