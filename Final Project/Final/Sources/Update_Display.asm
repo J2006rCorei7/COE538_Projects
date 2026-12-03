@@ -13,7 +13,7 @@
 
 UPDATE_DISPLAY
                 LDAA    PTT
-                EORA    %01000000        ; Flip PT6 (MPU Alive Indicator)
+                EORA    #%01000000        ; Flip PT6 (MPU Alive Indicator)
                 STAA    PTT
                 
                 JSR     DISPLAY_SENSORS  ; Write the LCD ASCII to the bottom left corner

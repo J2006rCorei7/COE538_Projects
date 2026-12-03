@@ -335,6 +335,14 @@ NO_REAR_BUMP    BRSET   PORTAD0,$04,NO_BUMPER   ; If FWD_BUMP,
 ;               Case C=0    | Off Track
 NO_BUMPER           LDAA    PR_C                    ; If C=0, Off Track,
                     BNE     ON_TRACK                ;   check other sensors
+
+REDUN_R_CHECK       LDAA    PR_D   
+                    BEQ     CURVE_RIGHT                ;  if we not turning, then move     
+                    
+                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
+                    JMP     LOGIC_EXIT
+
+
   
 CURVE_RIGHT         LDAA    PR_EF                   
                     CMPA    #1                        
@@ -352,7 +360,7 @@ CURVE_LEFT          LDAA    PR_EF
                 
 ERR                 LDAA    PR_EF                   ; If EF!=0
                     BNE     LOGIC_ERROR             ;  throw error
-                    JMP     REV_START               ; move back a bit       
+                    JSR     FWD_START               ; move back a bit       
                     ;JSR     S_RIGHT_TURN_START      ; Else Right Turn <------------------------------ SUBJECT TO CHANGE
                     JMP     LOGIC_EXIT              ;  and exit  
   
@@ -362,14 +370,21 @@ ERR                 LDAA    PR_EF                   ; If EF!=0
      
 ON_TRACK            LDAA    PR_A                    ; If A=0, At junction or S turn
                     BNE     A_NOT_ZERO              ;  Must turn left, right, or 180
-                
+                    JSR     FWD_START
                     LDAA    PR_D                      
-                    ;JSR     RIGHT_TURN_START        ;  Right on T or L junctions
+                    BEQ     MOVE_ON_TRACK 
+                    
+                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
                     JMP     LOGIC_EXIT              ;  and exit
+
+MOVE_ON_TRACK       JSR FWD_START
+                    JMP LOGIC_EXIT
+
 
 A_NOT_ZERO          LDAA    PR_D   
                     BEQ     FWD_START                ;  if we not turning, then move     
-                    ;JSR     RIGHT_TURN_START        ;  Right on T or L junctions
+                    
+                    JSR     RIGHT_TURN_START        ;  Right on T or L junctions
                     JMP     LOGIC_EXIT
 
                 
@@ -407,15 +422,17 @@ INIT_RUN        ; Turn on Motors (FWD)
 FWD_START           JSR     INIT_RUN          ; SR just turns on motors in FWD
                     MOVB    #FWD,MOTOR_STATE  ;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #2000             ; Go FWD for 50ms
+                    LDY     #1600             ; Go FWD for 50ms
                     JSR     del_50us          ;     "
                     RTS   
                 
-REV_START           JSR     starREV           
+REV_START           JSR     allOff
+                    JSR     starREV           
                     JSR     portREV
+                    JSR     allOn
                     MOVB    #REV,MOTOR_STATE  ;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #1000             ; Go REV for 50ms
+                    LDY     #3000             ; Go REV for 50ms
                     JSR     del_50us          ;     "
                     RTS
                 
@@ -427,22 +444,39 @@ LEFT_TURN_START     JSR     starFWD
                     JSR     del_50us          ;     "
                     RTS 
                 
-RIGHT_TURN_START    JSR     starREV
+RIGHT_TURN_START    JSR     allOff
+                    JSR     starFWD
                     JSR     portFWD           
+                    JSR     allOn
+                    LDY     #5000 
+                    JSR     del_50us 
+                    
+                    JSR     allOff
+                    JSR     starREV
+                    JSR     portFWD           
+                    JSR     allOn
                     MOVB    #RTURN,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #4000             ; Turn Right for 100ms
-                    JSR     del_50us          ;     "
+                    LDY     #17500             ; Turn Right for 100ms
+                    JSR     del_50us  
+                    JSR     allOff              ;     "
+                    LDY     #1000             
+                    JSR     del_50us
+                    JSR     allOn
                     RTS      
                 
-TURN_180_START      JSR     starREV
+TURN_180_START      JSR     allOff
+                    JSR     starREV
                     JSR     portREV
+                    JSR     allOn
                     MOVB    #PI,MOTOR_STATE   ;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #5000             ; REV for 250ms
+                    LDY     #22000             ; REV for 250ms
                     JSR     del_50us          ;     "
+                    JSR     allOff
                     JSR     portFWD
-                    LDY     #10000            ; Turn Right for 500ms
+                    JSR     allOn
+                    LDY     #50000            ; Turn Right for 500ms
                     JSR     del_50us
                     RTS
                   
@@ -450,7 +484,7 @@ S_LEFT_TURN_START   JSR     starFWD
                     JSR     portREV
                     MOVB    #LSLOW,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #1500             ; Turn Left for 50ms
+                    LDY     #2400             ; Turn Left for 2100*50us
                     JSR     del_50us          ;     "
                     RTS     
                 
@@ -458,7 +492,7 @@ S_RIGHT_TURN_START  JSR     starREV
                     JSR     portFWD           
                     MOVB    #RSLOW,MOTOR_STATE;
                     JSR     DISPLAY_MOTOR     ;
-                    LDY     #1500             ; Turn Right for 50ms
+                    LDY     #2000             ; Turn Right for 2100*50us
                     JSR     del_50us          ;     "
                     RTS                   
                 

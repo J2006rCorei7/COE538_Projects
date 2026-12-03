@@ -140,7 +140,7 @@ RS_MAIN_LOOP    LDAA SENSOR_NUM	     ; Select the correct sensor input
                 BRCLR ATDSTAT0,$80,* ; Repeat until A/D signals done
 
 
-                LDD 0
+                LDD #0
                 ADDB ATDDR0L
                 ADCA #0
                 ADDB ATDDR1L
