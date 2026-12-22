@@ -2,7 +2,7 @@
 
 HCS12 assembly labs and an autonomous eebot robot guidance project for **COE538 at Toronto Metropolitan University**.
 
-**Labs 1–5 were completed individually by Julian Reyes.** The **final project was developed by Julian Reyes, Karl Heaysman, and Mohammed Abdu**. This repository follows the progression from basic assembly and peripheral interfacing to sensor processing and maze navigation.
+**Labs 1–5 were completed individually by Julian Reyes.** The **final project was developed by Julian Reyes, Karl Heaysman, and Mohamed Abdu**. This repository follows the progression from basic assembly and peripheral interfacing to sensor processing and maze navigation.
 
 [Repository structure](#repository-structure) · [Individual labs](#individual-labs) · [Final project](#final-project) · [Contributors](#contributors) · [Design principles](#design-principles) · [Opening the projects](#opening-the-projects)
 
@@ -78,7 +78,7 @@ The individual labs are Julian's work. Responsibilities for the **team final pro
 | --- | --- |
 | **Julian Reyes** | Sensor reader, sensor routine, error correction through sample averaging, dispatcher, and state logic. |
 | **Karl Heaysman** | Motor subroutines and the update display library. |
-| **Mohammed Abdu** | Photo calibration library, code review, and commenting. |
+| **Mohamed Abdu** | Photo calibration library, code review, and commenting. |
 
 These credits describe each member's project responsibilities. The project also builds on earlier lab routines and course-provided guider examples, including the Peter Hiscocks sensor test code credited in the source.
 
